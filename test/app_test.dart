@@ -1,0 +1,196 @@
+import 'dart:io';
+import 'dart:convert';
+import 'package:gestor_pagos/design.dart';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gestor_pagos/main.dart';
+import 'package:gestor_pagos/domain.dart';
+import 'package:gestor_pagos/store.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late PaymentStore db;
+  late DateTime today;
+  final scenes =
+      (jsonDecode(
+                File('test/fixtures/escenarios.json').readAsStringSync(),
+              )['months']
+              as List)
+          .cast<Map<String, dynamic>>();
+  int pending(DateTime month) =>
+      db.data.month(month, 'USD').where((c) => !c.paid).total;
+  Future<void> seedScene(String id) async {
+    final scene = scenes.firstWhere((m) => m['id'] == id);
+    today = DateTime.parse(scene['today'] as String);
+    for (final row in scene['rows'] as List) {
+      final key = row[0] as String;
+      final b = brandOf(
+        const {
+              'icloud-plus': 'icloud',
+              'youtube-premium': 'youtube',
+              'disney-plus': 'disney',
+            }[key] ??
+            key,
+      );
+      expect(b.key, isNot('personal'));
+      await db.add(
+        Service(
+          name: b.name,
+          brand: b.key,
+          category: b.category,
+          start: DateTime(today.year, today.month, row[1] as int),
+          price: row[2] as int,
+          currency: 'USD',
+          period: Period.monthly,
+        ),
+      );
+      if (row[3] as bool) {
+        final c = db.data
+            .month(today, 'USD')
+            .singleWhere((c) => c.service.brand == b.key);
+        await db.record(c, paid: true);
+      }
+    }
+    expect(pending(today), scene['expected']['due']);
+  }
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    final font = FontLoader('Inter')
+      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
+    await font.load();
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  });
+  setUp(() async {
+    db = await PaymentStore.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: inMemoryDatabasePath,
+    );
+  });
+  tearDown(() async => db.close());
+  Future<void> load(
+    WidgetTester t, {
+    Size size = const Size(390, 848),
+    String? scene = 'A0',
+  }) async {
+    today = DateTime(2026, 12, 17);
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = size;
+    if (size.height >= 800) {
+      t.view.padding = const FakeViewPadding(top: 47, bottom: 24);
+      addTearDown(t.view.resetPadding);
+    }
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    if (scene != null) await t.runAsync(() => seedScene(scene));
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: const Key('preview'),
+        child: PaymentsApp(store: db, today: today),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> capture(WidgetTester t, String name) async {
+    if (!const bool.fromEnvironment('CAPTURE')) return;
+    final box = t.renderObject<RenderRepaintBoundary>(
+      find.byKey(const Key('preview')),
+    );
+    await t.runAsync(() async {
+      final im = await box.toImage(pixelRatio: 2);
+      final png = await im.toByteData(format: ui.ImageByteFormat.png);
+      await Directory('artifacts').create(recursive: true);
+      await File('artifacts/$name.png').writeAsBytes(png!.buffer.asUint8List());
+      im.dispose();
+    });
+  }
+
+  testWidgets('A · Mes, cambio de año y navegación inversa', (t) async {
+    await load(t);
+    await capture(t, 'inicio');
+    await t.tap(find.byTooltip('Mes siguiente'));
+    await t.pump();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 340));
+    await capture(t, 'giro');
+    await t.pumpAndSettle();
+    expect(find.textContaining('Enero', findRichText: true), findsWidgets);
+    expect(pending(DateTime(2027, 1)), 7396);
+    await capture(t, 'enero');
+    await t.tap(find.byTooltip('Mes anterior'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Diciembre', findRichText: true), findsWidgets);
+  });
+  testWidgets('B · Grupo del 24 anclado a la fecha', (t) async {
+    await load(t, scene: 'B0');
+    expect(db.data.month(today, 'USD').grouped[24]!.total, 4698);
+    await t.tap(find.text('24').first);
+    await t.pumpAndSettle();
+    expect(find.text('24 de diciembre'), findsOneWidget);
+    await capture(t, 'grupo');
+    await t.tapAt(const Offset(25, 60));
+    await t.pumpAndSettle();
+    expect(find.text('24 de diciembre'), findsNothing);
+    expect(pending(today), 5897);
+  });
+  testWidgets('Alta personalizada sin red y pago de recibo', (t) async {
+    await load(t, scene: null);
+    await t.tap(find.text('Añadir mi primer pago'));
+    await t.pumpAndSettle();
+    await capture(t, 'catalogo');
+    await t.tap(find.widgetWithText(ActionChip, 'Luz'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('price')), '85,70');
+    await t.pumpAndSettle();
+    await capture(t, 'alta');
+    await t.tap(find.byKey(const Key('save')));
+    await t.pumpAndSettle();
+    expect(db.data.month(today, 'PEN').total, 8570);
+    await t.tap(find.text('Luz').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Marcar como pagado'));
+    await t.pumpAndSettle();
+    expect(db.data.month(today, 'PEN').single.paid, isTrue);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+  });
+  testWidgets('Vista ancha y segmentos de estadísticas', (t) async {
+    await load(t, size: const Size(980, 680), scene: 'C854');
+    await capture(t, 'ancho');
+    await t.tap(find.byTooltip('Estadísticas'));
+    await t.pumpAndSettle();
+    for (final tab in ['Categorías', 'Meses', 'Servicios']) {
+      await t.tap(find.text(tab));
+      await t.pumpAndSettle();
+    }
+    await capture(t, 'estadisticas');
+  });
+  testWidgets('C · Arrastrar Netflix a cancelar y deshacer', (t) async {
+    await load(t, size: const Size(980, 680), scene: 'C854');
+    final drag = await t.startGesture(t.getCenter(find.text('28').last));
+    await t.pump(const Duration(milliseconds: 360));
+    await t.pumpAndSettle();
+    await drag.moveTo(t.getCenter(find.text('Cancelar')));
+    await t.pumpAndSettle();
+    await capture(t, 'arrastre');
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(pending(today), 5796);
+    await t.tap(find.text('Deshacer'));
+    await t.pumpAndSettle();
+    expect(pending(today), 7595);
+  });
+  testWidgets('Pantalla pequeña sin desbordamiento', (t) async {
+    await load(t, size: const Size(320, 590));
+    await t.tap(find.byTooltip('Mis pagos'));
+    await t.pumpAndSettle();
+    expect(find.text('Reactivar'), findsNothing);
+  });
+}
