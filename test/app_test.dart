@@ -377,11 +377,35 @@ void main() {
         db.data,
         db.currency,
         DateTime(2027, 2, 14),
+        months: [2027 * 12 + 1, 2027 * 12 + 2],
+        includeAgenda: true,
       );
+      expect(
+        cards.keys,
+        containsAll([
+          'calendar:${2027 * 12 + 1}',
+          'calendar:${2027 * 12 + 2}',
+          'agenda',
+        ]),
+      );
+      final other = await renderCards(
+        db.data,
+        db.currency,
+        DateTime(2027, 2, 14),
+        months: [2027 * 12 + 2],
+        includeAgenda: false,
+      );
+      expect(other.keys, ['calendar:${2027 * 12 + 2}']);
+      expect(other.values.single, cards['calendar:${2027 * 12 + 2}']);
       for (final e in cards.entries) {
         expect(e.value.length, greaterThan(5000));
         if (const bool.fromEnvironment('CAPTURE')) {
-          await File('artifacts/widget_${e.key}.png').writeAsBytes(e.value);
+          final name = e.key == 'agenda'
+              ? 'agenda'
+              : e.key == 'calendar:${2027 * 12 + 1}'
+              ? 'calendar'
+              : 'next';
+          await File('artifacts/widget_$name.png').writeAsBytes(e.value);
         }
       }
     });

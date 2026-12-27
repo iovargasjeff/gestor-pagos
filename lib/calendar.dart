@@ -38,6 +38,22 @@ class PaperMonth extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
+    final title = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text.rich(
+        TextSpan(
+          text: monthName(month),
+          style: type(18, weight: w6),
+          children: [
+            TextSpan(
+              text: ' ${month.year}',
+              style: type(18, color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
     final grouped = items.grouped;
     final offset = firstColumn(month, sundayFirst);
     return DecoratedBox(
@@ -61,49 +77,63 @@ class PaperMonth extends StatelessWidget {
                   height: 48,
                   child: Row(
                     children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text.rich(
-                            TextSpan(
-                              text: monthName(month),
-                              style: type(18, weight: w6),
-                              children: [
-                                TextSpan(
-                                  text: ' ${month.year}',
-                                  style: type(18, color: muted),
+                      if (summary != null) ...[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              title,
+                              const SizedBox(height: 1),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  summary!,
+                                  style: type(
+                                    12.5,
+                                    weight: w5,
+                                    color: secondary,
+                                  ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      if (summary != null)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
+                        if (month != monthOf(today))
+                          Container(
+                            width: 48,
+                            height: 28,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: chip,
                               borderRadius: BorderRadius.circular(22),
                             ),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 109),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  summary!,
-                                  style: type(14, weight: w6),
-                                ),
+                            child: Text(
+                              'Hoy',
+                              style: type(13, weight: w6, color: secondary),
+                            ),
+                          ),
+                        for (final d in [-1, 1])
+                          SizedBox(
+                            width: 44,
+                            child: Center(
+                              child: Glyph(
+                                d < 0 ? 'atras' : 'siguiente',
+                                size: 20,
+                                color:
+                                    (month.year == 1900 &&
+                                            month.month == 1 &&
+                                            d < 0) ||
+                                        (month.year == 2200 &&
+                                            month.month == 12 &&
+                                            d > 0)
+                                    ? line
+                                    : secondary,
                               ),
                             ),
                           ),
-                        )
-                      else ...[
+                      ] else ...[
+                        Expanded(child: title),
                         if (month != monthOf(today))
                           Capsule('Hoy', () => navigate(0)),
                         for (final d in [-1, 1])

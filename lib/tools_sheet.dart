@@ -259,7 +259,7 @@ class _ToolsState extends State<_Tools> with WidgetsBindingObserver {
         if (widget.tab == 2) ...[
           CardPreview(widget.store.data, widget.store.currency),
           for (final (i, title, caption) in [
-            (0, 'Calendario', 'Mes y saldo · 4 × 4'),
+            (0, 'Calendario', 'Flechas y saldo · 4 × 4'),
             (1, 'Próximos pagos', 'Hasta tres pagos · 2 × 2'),
           ]) ...[
             CardRows([
@@ -278,7 +278,7 @@ class _ToolsState extends State<_Tools> with WidgetsBindingObserver {
             const SizedBox(height: 10),
           ],
           note(
-            'Toca un widget para añadirlo al inicio. Muestra datos de la moneda seleccionada y abre la app al pulsarlo.',
+            'Usa las flechas para cambiar de mes en el inicio y toca Hoy para volver al mes actual. Toca el resto del widget para abrir la app.',
           ),
         ],
         if (busy) const LinearProgressIndicator(),

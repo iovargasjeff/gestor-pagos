@@ -55,13 +55,28 @@ class Glyph extends StatelessWidget {
   final Color color;
   const Glyph(this.name, {super.key, this.size = 21, this.color = ink});
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-    'assets/controls/$name.svg',
-    width: size,
-    height: size,
-    theme: SvgTheme(currentColor: color),
-    excludeFromSemantics: true,
-  );
+  Widget build(BuildContext context) {
+    final printed = context
+        .dependOnInheritedWidgetOfExactType<PrintedMarks>()
+        ?.icons['controls/$name'];
+    if (printed != null) {
+      return RawImage(
+        image: printed,
+        width: size,
+        height: size,
+        color: color,
+        colorBlendMode: BlendMode.srcIn,
+        filterQuality: FilterQuality.high,
+      );
+    }
+    return SvgPicture.asset(
+      'assets/controls/$name.svg',
+      width: size,
+      height: size,
+      theme: SvgTheme(currentColor: color),
+      excludeFromSemantics: true,
+    );
+  }
 }
 
 class Brand {

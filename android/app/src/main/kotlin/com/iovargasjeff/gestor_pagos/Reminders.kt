@@ -60,10 +60,31 @@ class ReminderReceiver:BroadcastReceiver(){
  override fun onReceive(context:Context,intent:Intent){
   val c=context.applicationContext
   val action=intent.action
+  if (isCalendarMove(intent)) {
+   val id = changeMonth(c, intent) ?: return
+   val pending = goAsync()
+   // Group quick taps before opening SQLite, preserving each step.
+   val previous = queued.put(id, pending)
+   previous?.finish()
+   Handler(Looper.getMainLooper()).postDelayed({
+    if (queued[id] === pending) {
+     queued.remove(id)
+     runBackground(c, action, pending, id)
+    }
+   }, 90)
+   return
+  }
   initChannel(c)
   schedule(c)
   if(action!="due" && action!="test" && !hasWidgets(c))return
-  val pending=goAsync()
+  runBackground(c, action, goAsync(), null)
+ }
+
+ private companion object {
+  val queued = mutableMapOf<Int, PendingResult>()
+ }
+
+ private fun runBackground(c: Context, action: String?, pending: PendingResult, widgetId: Int?) {
   val engine=FlutterEngine(c)
   val handler=Handler(Looper.getMainLooper())
   var done=false
@@ -71,12 +92,12 @@ class ReminderReceiver:BroadcastReceiver(){
   handler.postDelayed(finish,8500)
   MethodChannel(engine.dartExecutor.binaryMessenger,CHANNEL).setMethodCallHandler {call,r->
    when(call.method){
-    "widgets"->r.success(hasWidgets(c))
+    "widgetPlan"->r.success(widgetPlan(c, widgetId))
     "days"->r.success(c.options().getInt("days",1))
     "deliver","failed"->{
      try{
       if(call.method=="deliver"){
-       render(c,call.arguments as Map<*,*>)
+       render(c,call.arguments as Map<*,*>,widgetId)
        if(action=="test")notify(c,"Aviso de prueba",listOf("Los recordatorios de pagos funcionan en este celular."))
        if(action=="due"&&c.options().getBoolean("enabled",false))
         notify(c,call.argument<String>("title")!!,call.argument<List<*>>("alerts")!!)

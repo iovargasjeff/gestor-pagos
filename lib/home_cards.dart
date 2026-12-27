@@ -25,7 +25,8 @@ List<Charge> upcomingPayments(Ledger data, String code, DateTime today) {
 class CalendarCard extends StatelessWidget {
   final List<Charge> charges;
   final DateTime today;
-  const CalendarCard(this.charges, this.today, {super.key});
+  final DateTime month;
+  const CalendarCard(this.charges, this.today, this.month, {super.key});
   @override
   Widget build(BuildContext context) {
     final pending = charges.where((c) => !c.paid);
@@ -50,10 +51,12 @@ class CalendarCard extends StatelessWidget {
               ),
             ),
           PaperMonth(
-            month: monthOf(today),
+            month: month,
             today: today,
             items: charges,
-            summary: pending.isEmpty ? 'Al día' : pending.subtotal,
+            summary: pending.isEmpty
+                ? 'Al día'
+                : 'Pendiente · ${pending.subtotal}',
             navigate: (_) {},
             open: (_, _, _) {},
             dragging: (_) {},
@@ -176,7 +179,7 @@ class CardPreview extends StatelessWidget {
             child: FittedBox(
               child: SizedBox.fromSize(
                 size: calendarSize,
-                child: CalendarCard(data.month(now, code), now),
+                child: CalendarCard(data.month(now, code), now, monthOf(now)),
               ),
             ),
           ),
@@ -199,16 +202,34 @@ class CardPreview extends StatelessWidget {
 Future<Map<String, Uint8List>> renderCards(
   Ledger data,
   String code,
-  DateTime now,
-) async {
+  DateTime now, {
+  required Iterable<int> months,
+  required bool includeAgenda,
+}) async {
   await initializeDateFormatting('es');
-  final month = data.month(now, code), next = upcomingPayments(data, code, now);
+  // Android comparte el índice año * 12 + mes (enero = 0).
+  final pages = <int, DateTime>{
+    for (final index in months) index: DateTime(index ~/ 12, index % 12 + 1),
+  };
+  final charges = {
+    for (final e in pages.entries) e.key: data.month(e.value, code),
+  };
+  final next = includeAgenda ? upcomingPayments(data, code, now) : <Charge>[];
   final icons = <String, ui.Image>{};
+  final paths = {
+    if (pages.isNotEmpty) ...{
+      'controls/atras': 'controls/atras',
+      'controls/siguiente': 'controls/siguiente',
+    },
+    for (final c in [...charges.values.expand((page) => page), ...next])
+      if (brandOf(c.service.brand).icon == null)
+        c.service.brand: 'brands/${c.service.brand}',
+  };
   try {
-    for (final key in {...month, ...next}.map((c) => c.service.brand).toSet()) {
-      if (brandOf(key).icon != null) continue;
+    for (final entry in paths.entries) {
+      final key = entry.key;
       final info = await vg.loadPicture(
-        SvgAssetLoader('assets/brands/$key.svg'),
+        SvgAssetLoader('assets/${entry.value}.svg'),
         null,
       );
       final recorder = ui.PictureRecorder();
@@ -225,13 +246,15 @@ Future<Map<String, Uint8List>> renderCards(
       info.picture.dispose();
     }
     return {
-      'calendar': await _paint(
-        CalendarCard(month, now),
-        calendarSize,
-        icons,
-        2.5,
-      ),
-      'agenda': await _paint(UpcomingCard(next, now), agendaSize, icons, 3),
+      for (final page in pages.entries)
+        'calendar:${page.key}': await _paint(
+          CalendarCard(charges[page.key]!, now, page.value),
+          calendarSize,
+          icons,
+          2.5,
+        ),
+      if (includeAgenda)
+        'agenda': await _paint(UpcomingCard(next, now), agendaSize, icons, 3),
     };
   } finally {
     for (final i in icons.values) {

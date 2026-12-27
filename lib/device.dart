@@ -68,13 +68,16 @@ Future<void> publish(PaymentStore store, {bool background = false}) async {
       dateOnly(DateTime.now()),
       days,
     );
-    if (await device.invokeMethod<bool>('widgets') == true) {
+    final plan = await device.invokeMapMethod<String, dynamic>('widgetPlan');
+    if (plan != null) {
       try {
         result.addAll(
           await renderCards(
             store.data,
             store.currency,
             dateOnly(DateTime.now()),
+            months: (plan['months'] as List).cast<int>(),
+            includeAgenda: plan['agenda'] as bool,
           ),
         );
       } catch (_) {

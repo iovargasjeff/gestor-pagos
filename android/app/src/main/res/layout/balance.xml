@@ -1,6 +1,68 @@
-<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/card"
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:contentDescription="Calendario de pagos"
-    android:scaleType="fitCenter" />
+    android:layout_height="match_parent">
+    <!-- Center and measure against the square image, not the launcher's outer bounds. -->
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center">
+        <ImageView
+            android:id="@+id/card"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:importantForAccessibility="no"
+            android:adjustViewBounds="true"
+            android:scaleType="fitCenter" />
+        <TextView
+            android:id="@+id/open_calendar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Abrir Gestor de pagos" />
+        <!-- Flutter draws a 344 × 344 page. The three controls are centered at
+             (221,42), (267,42) and (311,42), scaled with the same square. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="344">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="17" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="50"
+                android:orientation="horizontal"
+                android:layoutDirection="ltr"
+                android:weightSum="344">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="195" />
+                <TextView
+                    android:id="@+id/today"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="50"
+                    android:background="@drawable/month_touch"
+                    android:contentDescription="Volver al mes actual" />
+                <TextView
+                    android:id="@+id/previous_month"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="44"
+                    android:background="@drawable/month_touch"
+                    android:contentDescription="Mes anterior" />
+                <TextView
+                    android:id="@+id/next_month"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="50"
+                    android:background="@drawable/month_touch"
+                    android:contentDescription="Mes siguiente" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

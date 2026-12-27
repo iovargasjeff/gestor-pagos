@@ -21,7 +21,7 @@ class MainActivity : FlutterActivity() {
   MethodChannel(engine.dartExecutor.binaryMessenger,CHANNEL).setMethodCallHandler { call,r ->
    try{
     when(call.method){
-     "widgets"->r.success(hasWidgets(ctx))
+     "widgetPlan"->r.success(widgetPlan(ctx))
      "update"->{render(ctx,call.arguments as Map<*,*>);schedule(ctx);r.success(null)}
      "config"->r.success(mapOf("enabled" to prefs.getBoolean("enabled",false),"days" to prefs.getInt("days",1),"minute" to prefs.getInt("minute",540),"allowed" to allowed(ctx),"exact" to exact(ctx)))
      "save"->{
