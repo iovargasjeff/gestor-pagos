@@ -201,6 +201,32 @@ class SqlitePaymentRepository implements PaymentRepository {
   });
 
   @override
+  Future<void> replace(PaymentSnapshot snapshot) => _db.transaction((tx) async {
+    await tx.delete('services');
+    for (final s in snapshot.data.services) {
+      await tx.insert('services', {'id': s.id, ...s.row()});
+    }
+    for (final e in snapshot.data.payments.entries) {
+      await tx.insert('payments', {
+        'service': e.key.$1,
+        'due': e.key.$2,
+        'amount': e.value.price,
+        'paid': e.value.paid ? 1 : 0,
+      });
+    }
+    for (final e in snapshot.data.rates.entries) {
+      for (final r in e.value) {
+        await tx.insert('rates', {
+          'service': e.key,
+          'since': keyDate(r.from),
+          'amount': r.amount,
+        });
+      }
+    }
+    await _select(tx, snapshot.currency);
+  });
+
+  @override
   Future<void> close() => _db.close();
 }
 

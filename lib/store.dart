@@ -39,5 +39,7 @@ class PaymentStore extends ChangeNotifier {
   Future<void> clearSamples() => _write(_repository.clearSamples);
   Future<void> examples(DateTime today) =>
       _write(() => _repository.examples(today));
+  Future<void> restore(PaymentSnapshot snapshot) =>
+      _write(() => _repository.replace(snapshot));
   Future<void> close() => _repository.close();
 }

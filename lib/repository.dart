@@ -12,5 +12,6 @@ abstract interface class PaymentRepository {
   Future<void> delete(Service s);
   Future<void> clearSamples();
   Future<void> examples(DateTime today);
+  Future<void> replace(PaymentSnapshot snapshot);
   Future<void> close();
 }
