@@ -1,0 +1,33 @@
+name: gestor_pagos
+description: Calendario local de suscripciones, servicios y pagos.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
+  sqflite: ^2.4.2
+  flutter_svg: ^2.2.3
+  path: ^1.9.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  sqflite_common_ffi: ^2.3.6
+  sqlite3: ^2.9.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brands/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
