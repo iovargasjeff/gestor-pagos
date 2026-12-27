@@ -1,5 +1,6 @@
 import 'controls.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'editor.dart';
 import 'group.dart';
 import 'insights.dart';
 import 'store.dart';
+import 'tools_sheet.dart';
 import 'welcome.dart';
 
 class Home extends StatefulWidget {
@@ -194,6 +196,10 @@ class _HomeState extends State<Home>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SheetTitle('Ajustes'),
+              if (defaultTargetPlatform == TargetPlatform.android) ...[
+                DeviceTools(store),
+                const SizedBox(height: 12),
+              ],
               CardRows([
                 OptionRow(
                   'Estadísticas',

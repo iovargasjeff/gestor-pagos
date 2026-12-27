@@ -369,6 +369,52 @@ void main() {
     await t.pump(const Duration(seconds: 5));
     await t.pumpAndSettle();
   });
+  screenTest('Configurar avisos, probar y solicitar los dos widgets', (
+    t,
+  ) async {
+    const channel = MethodChannel('pagos/device');
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'config') {
+        return {
+          'enabled': false,
+          'allowed': true,
+          'exact': true,
+          'minute': 540,
+          'days': 1,
+        };
+      }
+      if (call.method == 'pin' || call.method == 'permission') return true;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await load(t, size: const Size(360, 780));
+    Future<void> tap(Finder target) async {
+      await t.tap(target);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.byTooltip('Mis pagos'));
+    await tap(find.text('Avisos de vencimiento'));
+    await tap(find.byType(Switch));
+    await tap(find.byIcon(Icons.add_circle_outline));
+    await tap(find.text('Guardar'));
+    expect(calls.last.arguments, {'enabled': true, 'days': 2, 'minute': 540});
+    await tap(find.text('Enviar aviso de prueba'));
+    expect(calls.last.method, 'test');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await tap(find.text('Widgets'));
+    await tap(find.text('Saldo pendiente'));
+    await tap(find.text('Próximos pagos'));
+    expect(calls.where((e) => e.method == 'pin').map((e) => e.arguments), [
+      0,
+      1,
+    ]);
+  });
   screenTest('Ajustes y estadísticas en un teléfono de 360 puntos', (t) async {
     await load(t, size: const Size(360, 780), scene: 'C854');
     await t.tap(find.byTooltip('Mis pagos'));

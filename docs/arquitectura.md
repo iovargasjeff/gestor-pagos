@@ -35,6 +35,12 @@ Una serie registra id estable, nombre, marca, categoría, fecha inicial, frecuen
 
 El usuario edita un borrador hasta confirmar. El repositorio guarda una sola vez y el controlador notifica el cambio después de completarse. La presentación puede retener temporalmente la imagen del mes anterior. No consultar la base en cada cuadro de animación. En una fase posterior se podría sincronizar el repositorio mediante identificadores y revisiones, conservando la experiencia sin conexión.
 
+## Integración de Android desde 0.2.0
+
+El canal local `pagos/device` conecta Flutter con AlarmManager, las notificaciones, los widgets y el selector de documentos de Android. Las preferencias de aviso son locales al dispositivo y se guardan en SharedPreferences. Al arrancar el dispositivo o cambiar la hora se recalcula la siguiente alarma. El receptor inicia un motor Flutter sin pantalla para consultar el libro y reutilizar las reglas de dominio. La proyección de los widgets se actualiza tras escrituras y al cambiar de día. La agenda muestra como máximo tres pagos desde hoy en los próximos doce meses y el mes actual.
+
+El formato JSON `gestor-pagos/1` se valida antes de pedir confirmación. La restauración reemplaza servicios, excepciones, tarifas y moneda dentro de una transacción SQLite. Ninguna clave del archivo se interpreta como SQL. El selector de documentos evita pedir acceso general al almacenamiento. El límite de archivo es 16 MiB.
+
 ## Interfaz
 
 A 390 puntos de ancho, la tarjeta mide 342 × 324 con margen de 24, doce aros y siete columnas. La hoja y el selector reservan siempre seis filas. La hoja usa 38 puntos por semana. La animación de bienvenida comparte estas medidas con el calendario. Para el giro, componer el mes entrante por debajo, deformar la hoja saliente y dibujar un reverso con iluminación y sombra. El panel diario crece a partir del centro medido de la celda. Compartir la misma información en la alternativa accesible de lista. Verificar por separado los efectos y la lógica.

@@ -1,0 +1,74 @@
+import 'package:flutter/services.dart';
+import 'domain.dart';
+import 'store.dart';
+
+const device = MethodChannel('pagos/device');
+const _months = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+Map<String, Object> overview(
+  Ledger ledger,
+  String code,
+  DateTime today,
+  int days,
+) {
+  final target = DateTime(today.year, today.month, today.day + days);
+  final pending = ledger.month(today, code).where((c) => !c.paid);
+  final upcoming = <Charge>[];
+  for (int i = 0; i <= 12 && upcoming.length < 3; i++) {
+    upcoming.addAll(
+      ledger
+          .month(monthOf(today, i), code)
+          .where((c) => !c.paid && !c.date.isBefore(today)),
+    );
+  }
+  final alerts = [
+    for (final currency in currencies)
+      for (final c in ledger.month(target, currency))
+        if (!c.paid && c.date == target)
+          '${c.service.name} · ${c.displayAmount}',
+  ];
+  final when = days == 0
+      ? 'hoy'
+      : days == 1
+      ? 'mañana'
+      : 'en $days días';
+  return {
+    'balance': pending.isEmpty ? money(0, code) : pending.subtotal,
+    'count':
+        '${pending.length} pendientes · ${_months[today.month - 1]} ${today.year}',
+    'upcoming': [
+      for (final c in upcoming.take(3))
+        '${c.date.day} ${_months[c.date.month - 1]}   ${c.service.name} · ${c.displayAmount}',
+    ],
+    'alerts': alerts,
+    'title': '${alerts.length == 1 ? "Vence" : "Vencen"} $when',
+  };
+}
+
+Future<void> publish(PaymentStore store, {bool background = false}) async {
+  try {
+    final days = background ? await device.invokeMethod<int>('days') ?? 0 : 0;
+    final result = overview(
+      store.data,
+      store.currency,
+      dateOnly(DateTime.now()),
+      days,
+    );
+    await device.invokeMethod(background ? 'deliver' : 'update', result);
+  } on PlatformException {
+    if (background) rethrow;
+  }
+}

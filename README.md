@@ -10,6 +10,14 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
+## Android 0.2.0
+
+En **Ajustes → Avisos de vencimiento**, elige de 0 a 30 días de anticipación y una hora local. Activa el interruptor y pulsa **Guardar**. Los avisos agrupan pagos pendientes de ambas monedas, incluso si aún no tienen importe. La prueba se programa por separado. Android puede retrasar la entrega si el permiso de alarmas exactas está desactivado. Al forzar la detención de la app hay que volver a abrirla.
+
+En **Copias de seguridad**, guarda un archivo JSON manualmente en una carpeta privada. Incluye los servicios, sus estados, el historial, las reglas de importe y la moneda. El archivo está sin cifrar. Para trasladarlo a otro teléfono, copia el archivo y usa **Restaurar desde archivo**. Confirma solo si quieres sustituir todos los registros. Los permisos y preferencias de aviso son propios de cada dispositivo. No hay sincronización automática.
+
+En **Widgets**, toca **Saldo pendiente** o **Próximos pagos** y confirma en el escritorio de Android. También puedes añadirlos desde el selector de widgets del teléfono. Usan la moneda del calendario y muestran información personal en la pantalla de inicio.
+
 ## Pagos y gestos de la versión 0.1.3
 
 Desliza el dedo **de derecha a izquierda o hacia arriba** para avanzar un mes. Para volver, desliza **de izquierda a derecha o hacia abajo**. La hoja reserva seis semanas para que el saldo y la agenda se mantengan en su sitio. Las flechas siguen disponibles. Mantén pulsada una ficha individual antes de arrastrarla para gestionar el servicio.

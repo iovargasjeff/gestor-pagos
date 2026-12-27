@@ -4,11 +4,28 @@ import 'design.dart';
 import 'home.dart';
 import 'bootstrap.dart';
 import 'store.dart';
+import 'device.dart';
+import 'dart:io';
+
+@pragma('vm:entry-point')
+Future<void> backgroundPayments() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final store = await openPaymentStore();
+    await publish(store, background: true);
+  } catch (_) {
+    await device.invokeMethod('failed');
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final store = await openPaymentStore();
+    if (Platform.isAndroid) {
+      store.addListener(() => publish(store));
+      publish(store);
+    }
     runApp(PaymentsApp(store: store));
   } catch (_) {
     runApp(
