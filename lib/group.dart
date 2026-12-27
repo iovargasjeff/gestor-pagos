@@ -147,8 +147,9 @@ class _Group extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Flexible(
+                          Expanded(
                             child: FittedBox(
+                              alignment: Alignment.centerRight,
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 money(

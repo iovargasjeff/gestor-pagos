@@ -1,0 +1,487 @@
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'design.dart';
+import 'domain.dart';
+import 'store.dart';
+
+Future<Service?> addPayment(
+  BuildContext context,
+  PaymentStore store,
+  DateTime date,
+) => showGeneralDialog<Service>(
+  context: context,
+  barrierDismissible: true,
+  barrierLabel: 'Cerrar alta',
+  barrierColor: Colors.black26,
+  transitionDuration: motion(context, 245),
+  transitionBuilder: (ctx, a, _, child) => ScaleTransition(
+    alignment: Alignment.centerRight,
+    scale: CurvedAnimation(
+      parent: a,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
+    child: child,
+  ),
+  pageBuilder: (ctx, _, __) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 620,
+            maxHeight: MediaQuery.sizeOf(ctx).height * .93,
+          ),
+          child: Material(
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+            child: _Editor(store, date),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+class _Editor extends StatefulWidget {
+  final PaymentStore store;
+  final DateTime date;
+  const _Editor(this.store, this.date);
+  @override
+  State<_Editor> createState() => _EditorState();
+}
+
+class _EditorState extends State<_Editor> {
+  Brand? chosen;
+  final name = TextEditingController(),
+      amount = TextEditingController(),
+      search = TextEditingController();
+  late DateTime date = widget.date;
+  late String currency = widget.store.currency;
+  Period period = Period.monthly;
+  bool trial = false, saving = false;
+  String? error;
+  @override
+  void dispose() {
+    name.dispose();
+    amount.dispose();
+    search.dispose();
+    super.dispose();
+  }
+
+  void select(Brand b) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      chosen = b;
+      name.text = b.key == 'personal' ? search.text : b.name;
+      error = null;
+    });
+  }
+
+  Future<void> submit() async {
+    final price = parsePrice(amount.text);
+    if (price == null || name.text.trim().isEmpty || saving) return;
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    final s = Service(
+      name: name.text.trim(),
+      brand: chosen!.key,
+      category: chosen!.category,
+      start: date,
+      price: price,
+      currency: currency,
+      period: period,
+    );
+    try {
+      await widget.store.add(s);
+      if (mounted) Navigator.pop(context, s);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          error = 'No se pudo guardar. Vuelve a intentarlo.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<Service>(
+      canPop: chosen == null && !saving,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && chosen != null && !saving) setState(() => chosen = null);
+      },
+      child: Column(
+        children: [
+          SizedBox(
+            height: 60,
+            width: double.infinity,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text('Nuevo pago', style: type(17, weight: w6)),
+                Positioned(
+                  left: 10,
+                  child: IconButton(
+                    tooltip: chosen == null ? 'Cerrar' : 'Volver',
+                    icon: Icon(
+                      chosen == null
+                          ? Icons.close_rounded
+                          : Icons.arrow_back_ios_new_rounded,
+                      size: 21,
+                    ),
+                    onPressed: saving
+                        ? null
+                        : () {
+                            if (chosen == null) {
+                              Navigator.pop(context);
+                            } else {
+                              setState(() => chosen = null);
+                            }
+                          },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: motion(context, 270),
+              transitionBuilder: (child, a) => SlideTransition(
+                position: Tween(begin: const Offset(.65, 0), end: Offset.zero)
+                    .animate(
+                      CurvedAnimation(parent: a, curve: Curves.easeOutCubic),
+                    ),
+                child: FadeTransition(opacity: a, child: child),
+              ),
+              child: chosen == null ? catalog() : form(chosen!),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget catalog() {
+    final q = search.text.trim().toLowerCase();
+    final all =
+        brands
+            .where(
+              (b) =>
+                  b.key != 'personal' &&
+                  '${b.name} ${b.category}'.toLowerCase().contains(q),
+            )
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
+    bool exists(Brand b) => widget.store.data.services.any(
+      (s) => s.brand == b.key && s.status == Status.active,
+    );
+    return Column(
+      key: const ValueKey('catalog'),
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+            children: [
+              if (q.isEmpty) ...[
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final cols = box.maxWidth >= 500 ? 6 : 4;
+                    return Wrap(
+                      runSpacing: 14,
+                      children: [
+                        for (final b in brands.take(12))
+                          SizedBox(
+                            width: box.maxWidth / cols,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => select(b),
+                              child: Column(
+                                children: [
+                                  Mark(b.key, size: 48),
+                                  const SizedBox(height: 6),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      b.name,
+                                      textAlign: TextAlign.center,
+                                      style: type(12.2),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (exists(b))
+                                    Text(
+                                      'Añadido',
+                                      style: type(11.5, color: secondary),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 18),
+                Text('Recibos y bancos', style: type(18, weight: w6)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final b in brands.where(
+                      (b) => b.icon != null && b.key != 'personal',
+                    ))
+                      ActionChip(
+                        label: Text(b.name, style: type(13, weight: w5)),
+                        avatar: Mark(b.key, size: 22),
+                        side: BorderSide.none,
+                        backgroundColor: chip,
+                        onPressed: () => select(b),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Text('Todos los servicios', style: type(18, weight: w6)),
+                const SizedBox(height: 6),
+              ],
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Mark('personal'),
+                title: Text(
+                  q.isEmpty
+                      ? 'Crear pago personalizado'
+                      : 'Crear «${search.text}»',
+                  style: type(15, weight: w6),
+                ),
+                onTap: () => select(brands.last),
+              ),
+              for (final b in all)
+                ListTile(
+                  key: ValueKey('service-${b.key}'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Mark(b.key),
+                  title: Text(b.name, style: type(15, weight: w5)),
+                  subtitle: Text(b.category, style: type(12, color: secondary)),
+                  trailing: exists(b)
+                      ? Text('Añadido', style: type(13, color: secondary))
+                      : null,
+                  onTap: () => select(b),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(15),
+          child: TextField(
+            controller: search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Buscar o escribir un nombre',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: chip,
+              border: OutlineInputBorder(
+                borderSide: BorderSide.none,
+                borderRadius: BorderRadius.circular(28),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget form(Brand b) {
+    final valid =
+        parsePrice(amount.text) != null && name.text.trim().isNotEmpty;
+    return Column(
+      key: const ValueKey('form'),
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
+                const SizedBox(height: 6),
+                TweenAnimationBuilder<double>(
+                  duration: motion(context, 320),
+                  curve: Curves.easeOutBack,
+                  tween: Tween(begin: .66, end: 1),
+                  builder: (_, v, c) => Transform.scale(scale: v, child: c),
+                  child: Mark(b.key, size: 74, angle: -.075, sticker: true),
+                ),
+                const SizedBox(height: 7),
+                TextField(
+                  key: const Key('name'),
+                  controller: name,
+                  textAlign: TextAlign.center,
+                  style: type(19, weight: w6),
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    hintText: 'Nombre del pago',
+                    isDense: true,
+                  ),
+                ),
+                TextField(
+                  key: const Key('price'),
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+                    LengthLimitingTextInputFormatter(12),
+                  ],
+                  style: type(40, weight: w6),
+                  textAlign: TextAlign.center,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: money(0, currency),
+                    hintStyle: type(40, weight: w6, color: Colors.black26),
+                    border: InputBorder.none,
+                    isDense: true,
+                    errorText:
+                        amount.text.isNotEmpty &&
+                            parsePrice(amount.text) == null
+                        ? 'Usa un importe positivo con hasta dos decimales'
+                        : null,
+                  ),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    PopupMenuButton<String>(
+                      onSelected: (v) => setState(() => currency = v),
+                      itemBuilder: (_) => [
+                        for (final c in currencies)
+                          PopupMenuItem(value: c, child: Text(c)),
+                      ],
+                      child: selector(currency),
+                    ),
+                    PopupMenuButton<Period>(
+                      onSelected: (v) => setState(() => period = v),
+                      itemBuilder: (_) => [
+                        for (final p in Period.values)
+                          PopupMenuItem(value: p, child: Text(p.label)),
+                      ],
+                      child: selector(period.label),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xfff8f8fa),
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        title: Text(
+                          trial ? 'Primer cobro' : 'Próximo pago',
+                          style: type(14),
+                        ),
+                        trailing: Text(
+                          DateFormat.yMMMd('es').format(date),
+                          style: type(14, weight: w5),
+                        ),
+                        onTap: () async {
+                          final d = await showDatePicker(
+                            context: context,
+                            initialDate: date,
+                            firstDate: DateTime(1900),
+                            lastDate: DateTime(2200, 12, 31),
+                          );
+                          if (d != null && mounted) setState(() => date = d);
+                        },
+                      ),
+                      const Divider(
+                        indent: 16,
+                        endIndent: 16,
+                        height: 1,
+                        color: line,
+                      ),
+                      ListTile(
+                        title: Text('Prueba gratuita', style: type(14)),
+                        trailing: CupertinoSwitch(
+                          value: trial,
+                          onChanged: (v) => setState(() => trial = v),
+                        ),
+                      ),
+                      if (trial)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(18, 0, 18, 14),
+                          child: Text(
+                            'Selecciona como primer cobro el día en que termina la prueba.',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Podrás ajustar el importe de cada recibo al llegar la factura.',
+                  textAlign: TextAlign.center,
+                  style: type(13, color: secondary),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+        if (error != null) Text(error!, style: type(13, color: danger)),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('save'),
+              style: FilledButton.styleFrom(
+                backgroundColor: ink,
+                minimumSize: const Size(0, 50),
+              ),
+              onPressed: valid && !saving ? submit : null,
+              child: Text(
+                'Añadir ${name.text.trim()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget selector(String s) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: chip,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          s,
+          style: type(13, weight: w5, color: secondary),
+        ),
+        const Icon(Icons.expand_more, size: 16, color: secondary),
+      ],
+    ),
+  );
+}

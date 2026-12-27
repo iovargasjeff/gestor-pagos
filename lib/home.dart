@@ -1,0 +1,625 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'actions.dart';
+import 'agenda.dart';
+import 'calendar.dart';
+import 'design.dart';
+import 'domain.dart';
+import 'editor.dart';
+import 'group.dart';
+import 'insights.dart';
+import 'store.dart';
+
+class Home extends StatefulWidget {
+  final PaymentStore store;
+  final DateTime? today;
+  const Home({super.key, required this.store, this.today});
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late DateTime today = dateOnly(widget.today ?? DateTime.now());
+  late DateTime month = monthOf(today), summary = month;
+  PaymentStore get store => widget.store;
+  final face = GlobalKey();
+  late final AnimationController turn;
+  DateTime? selectedDay;
+  ui.Image? sheet;
+  bool reversing = false, busy = false;
+  Charge? dragged;
+  Timer? midnight;
+  @override
+  void initState() {
+    super.initState();
+    turn = AnimationController(vsync: this, duration: ms(783));
+    WidgetsBinding.instance.addObserver(this);
+    schedule();
+  }
+
+  void schedule() {
+    if (widget.today != null) return;
+    midnight?.cancel();
+    final now = DateTime.now();
+    midnight = Timer(
+      DateTime(now.year, now.month, now.day + 1).difference(now),
+      refresh,
+    );
+  }
+
+  void refresh() {
+    if (!mounted || widget.today != null) return;
+    final now = dateOnly(DateTime.now());
+    if (now != today) {
+      setState(() {
+        if (month == monthOf(today) && !busy) summary = month = monthOf(now);
+        today = now;
+      });
+    }
+    schedule();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) refresh();
+  }
+
+  @override
+  void dispose() {
+    midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    turn.dispose();
+    sheet?.dispose();
+    super.dispose();
+  }
+
+  Future<void> navigate(int step) async {
+    if (busy || dragged != null) return;
+    final next = step == 0 ? monthOf(today) : monthOf(month, step);
+    if (next.year < 1900 || next.year > 2200) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => month = summary = next);
+      return;
+    }
+    busy = true;
+    final backward = next.isBefore(month);
+    final old = month;
+    try {
+      // La pulsación de la flecha invalida la pintura de la hoja.
+      if (backward) setState(() => preview = next);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final target =
+          (backward ? backFace : face).currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (target == null || !target.hasSize) return;
+      final image = target.toImageSync(
+        pixelRatio: math.min(2.5, MediaQuery.devicePixelRatioOf(context)),
+      );
+      setState(() {
+        reversing = backward;
+        preview = null;
+        month = backward ? old : next;
+        sheet = image;
+      });
+      await turn.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      return;
+    } finally {
+      if (mounted) {
+        final previous = sheet;
+        setState(() {
+          sheet = null;
+          preview = null;
+          summary = month = next;
+          busy = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          previous?.dispose();
+        });
+      }
+    }
+  }
+
+  Future<void> add([DateTime? date]) async {
+    if (busy) return;
+    final added = await addPayment(
+      context,
+      store,
+      date ?? (month == monthOf(today) ? today : month),
+    );
+    if (!mounted || added == null) return;
+    setState(() => month = summary = monthOf(added.start));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${added.name} · ${shortDate(added.start, today)}'),
+      ),
+    );
+  }
+
+  Future<void> open(DateTime date, List<Charge> list, Offset pos) async {
+    if (busy) return;
+    if (list.isEmpty) {
+      await add(date);
+      return;
+    }
+    Charge? selected;
+    if (list.length == 1) {
+      selected = list.first;
+    } else {
+      setState(() => selectedDay = date);
+      selected = await showGroup(context, list, pos);
+      if (mounted) setState(() => selectedDay = null);
+    }
+    if (mounted && selected != null) {
+      await updateCharge(context, store, selected);
+    }
+  }
+
+  void insights() => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => Insights(store, month)),
+  );
+  Future<void> settings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: ListenableBuilder(
+          listenable: store,
+          builder: (_, __) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Mis pagos', style: type(24, weight: w6)),
+                const SizedBox(height: 8),
+                Text(
+                  'Este dispositivo · Sin cuenta',
+                  style: type(14, color: secondary),
+                ),
+                const SizedBox(height: 20),
+                SegmentedButton<String>(
+                  segments: [
+                    for (final c in currencies)
+                      ButtonSegment(
+                        value: c,
+                        label: Text(c == 'PEN' ? 'Soles' : 'Dólares'),
+                      ),
+                  ],
+                  selected: {store.currency},
+                  onSelectionChanged: (set) => store.select(set.first),
+                ),
+                const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.bar_chart_rounded),
+                  title: const Text('Estadísticas'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    insights();
+                  },
+                ),
+                if (store.data.services.isEmpty)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Usar datos de ejemplo'),
+                    leading: const Icon(Icons.auto_awesome_outlined),
+                    onTap: () async {
+                      await store.examples(today);
+                      if (mounted) {
+                        setState(() => month = summary = monthOf(today));
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
+                if (store.hasSamples)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.layers_clear_outlined),
+                    title: const Text('Quitar datos de ejemplo'),
+                    onTap: () async {
+                      await store.clearSamples();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
+                for (final s in store.data.services.where(
+                  (s) => s.status != Status.active,
+                ))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Mark(s.brand),
+                    title: Text(s.name),
+                    subtitle: Text(
+                      s.status == Status.paused ? 'En pausa' : 'Cancelado',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () => store.status(s, Status.active),
+                      child: const Text('Reactivar'),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Capsule('Añadir pago', () {
+                  Navigator.pop(ctx);
+                  add();
+                }, dark: true),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget toolbar(bool wide) => Row(
+    children: [
+      if (!wide)
+        IconButton(
+          tooltip: 'Mis pagos',
+          onPressed: settings,
+          icon: const Icon(Icons.tune_rounded, size: 21, color: secondary),
+        ),
+      Expanded(
+        child: Text(
+          'Mis pagos',
+          textAlign: wide ? TextAlign.left : TextAlign.center,
+          style: type(19, weight: w6),
+        ),
+      ),
+      if (!wide)
+        IconButton(
+          tooltip: 'Añadir pago',
+          onPressed: add,
+          icon: const Icon(
+            Icons.add_circle_outline_rounded,
+            color: secondary,
+            size: 23,
+          ),
+        ),
+    ],
+  );
+  Widget balance() {
+    final total = store.data
+        .month(summary, store.currency)
+        .where((c) => !c.paid)
+        .total;
+    final label = monthOf(today) == summary
+        ? 'Pendiente este mes'
+        : 'Pendiente en ${monthName(summary).toLowerCase()}';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 56,
+          child: RollingAmount(money(total, store.currency)),
+        ),
+        const SizedBox(height: 4),
+        AnimatedSwitcher(
+          duration: motion(context, 260),
+          child: Text(
+            label,
+            key: ValueKey(label),
+            style: type(14, color: secondary),
+          ),
+        ),
+      ],
+    );
+  }
+
+  DateTime? preview;
+  final backFace = GlobalKey();
+  Widget paper(List<Charge> charges, bool wide) {
+    final height = paperHeight(month, sundayFirst: wide);
+    return SizedBox(
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          for (int n = 2; n > 0; n--)
+            Positioned(
+              left: n * 1.4,
+              right: n * 1.4,
+              top: n * 3.5,
+              bottom: n * -3.5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xfff6f6f6),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xffdbdbdc)),
+                  boxShadow: n == 2
+                      ? const [
+                          BoxShadow(
+                            offset: Offset(0, 9),
+                            blurRadius: 20,
+                            color: Color(0x12000000),
+                          ),
+                        ]
+                      : null,
+                ),
+              ),
+            ),
+          if (preview case final target?)
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  key: backFace,
+                  child: PaperMonth(
+                    sundayFirst: wide,
+                    month: target,
+                    today: today,
+                    items: store.data.month(target, store.currency),
+                    navigate: navigate,
+                    open: open,
+                    dragging: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          RepaintBoundary(
+            key: face,
+            child: PaperMonth(
+              sundayFirst: wide,
+              selectedDay: selectedDay,
+              month: month,
+              today: today,
+              items: charges,
+              navigate: navigate,
+              open: open,
+              dragging: (c) {
+                if (mounted) setState(() => dragged = c);
+              },
+            ),
+          ),
+          const IgnorePointer(child: CustomPaint(painter: RingPainter())),
+          if (sheet != null) ...[
+            IgnorePointer(
+              child: CustomPaint(painter: TurnPainter(sheet!, turn, reversing)),
+            ),
+            AnimatedBuilder(
+              animation: turn,
+              builder: (_, __) => IgnorePointer(
+                child: Opacity(
+                  opacity:
+                      (reversing ? 1 - turn.value : turn.value) > .77 ||
+                          (reversing ? 1 - turn.value : turn.value) < .39
+                      ? 1
+                      : 0,
+                  child: const CustomPaint(painter: RingPainter()),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget agenda(List<Charge> charges) {
+    if (store.data.services.isEmpty) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Todos tus pagos en un calendario',
+            style: type(17, weight: w6),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 7),
+          Text(
+            'Organiza tus suscripciones y recibos.\nConsulta cuánto queda por pagar.',
+            textAlign: TextAlign.center,
+            style: type(13, color: secondary),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: Capsule('Añadir mi primer pago', add, dark: true),
+          ),
+          const SizedBox(height: 8),
+          Capsule('Usar datos de ejemplo', () async {
+            await store.examples(today);
+            if (mounted) setState(() => month = summary = monthOf(today));
+          }),
+        ],
+      );
+    }
+    return AnimatedSwitcher(
+      duration: motion(context, 245),
+      child: Agenda(
+        charges,
+        today,
+        open,
+        add,
+        key: ValueKey((summary, store.currency)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final charges = store.data.month(month, store.currency);
+          return LayoutBuilder(
+            builder: (context, box) {
+              final wide = box.maxWidth >= 760;
+              final h = box.maxHeight;
+              final gutter = box.maxWidth < 365 ? 16.0 : 24.0;
+              final available = store.data.month(summary, store.currency);
+              final compact = h < 710;
+              final top = compact ? 5.0 : 24.0, gap = compact ? 26.0 : 50.0;
+              final fixed =
+                  52 +
+                  top +
+                  80 +
+                  gap +
+                  paperHeight(month, sundayFirst: wide) +
+                  (compact ? 26 : 42);
+              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final agendaH = math.max(
+                h - fixed,
+                store.data.services.isEmpty ? 196.0 * scale : 148.0,
+              );
+              final left = Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(height: top),
+                  balance(),
+                  SizedBox(height: gap),
+                  paper(charges, wide),
+                ],
+              );
+              final content = wide
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(27, 0, 20, 0),
+                      child: Column(
+                        children: [
+                          SizedBox(height: 55, child: toolbar(true)),
+                          const SizedBox(height: 13),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 10,
+                                  child: SingleChildScrollView(
+                                    clipBehavior: Clip.none,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 30,
+                                      ),
+                                      child: left,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 52),
+                                Expanded(
+                                  flex: 11,
+                                  child: dragged == null
+                                      ? SingleChildScrollView(
+                                          child: SizedBox(
+                                            height: math.max(240, h - 68),
+                                            child: agenda(available),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                                const SizedBox(width: 18),
+                                SingleChildScrollView(
+                                  child: Column(
+                                    children: [
+                                      IconButton.outlined(
+                                        onPressed: settings,
+                                        tooltip: 'Mis pagos',
+                                        icon: const Icon(
+                                          Icons.settings_outlined,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      IconButton.outlined(
+                                        onPressed: insights,
+                                        tooltip: 'Estadísticas',
+                                        icon: const Icon(
+                                          Icons.bar_chart_rounded,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      IconButton.filled(
+                                        onPressed: add,
+                                        tooltip: 'Añadir pago',
+                                        icon: const Icon(Icons.add),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 490),
+                        child: SingleChildScrollView(
+                          physics: fixed + agendaH > h
+                              ? null
+                              : const NeverScrollableScrollPhysics(),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: gutter - 16,
+                                ),
+                                child: SizedBox(
+                                  height: 52,
+                                  child: toolbar(false),
+                                ),
+                              ),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: gutter,
+                                ),
+                                child: left,
+                              ),
+                              SizedBox(height: compact ? 26 : 42),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: gutter,
+                                ),
+                                child: SizedBox(
+                                  height: agendaH,
+                                  child: AnimatedOpacity(
+                                    opacity: dragged == null ? 1 : 0,
+                                    duration: motion(context, 180),
+                                    child: agenda(available),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+              return Stack(
+                children: [
+                  Positioned.fill(child: content),
+                  if (dragged case final item?)
+                    Positioned(
+                      bottom: 0,
+                      left: wide ? box.maxWidth * .40 : 0,
+                      right: 0,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 1, end: 0),
+                        duration: motion(context, 255),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, c) => FractionalTranslation(
+                          translation: Offset(0, v),
+                          child: c,
+                        ),
+                        child: Targets(
+                          item,
+                          (change) =>
+                              updateCharge(context, store, item, change),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    ),
+  );
+}

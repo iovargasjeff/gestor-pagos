@@ -5,12 +5,17 @@ import 'design.dart';
 import 'domain.dart';
 
 typedef OpenDay = void Function(DateTime, List<Charge>, Offset);
-int weekCount(DateTime m) =>
-    math.max(5, ((monthOf(m).weekday - 1 + daysIn(m)) / 7).ceil());
-double paperHeight(DateTime m) => 306 + 42.0 * (weekCount(m) - 5);
+int firstColumn(DateTime m, bool sundayFirst) =>
+    (monthOf(m).weekday - (sundayFirst ? 0 : 1)) % 7;
+int weekCount(DateTime m, {bool sundayFirst = false}) =>
+    math.max(5, ((firstColumn(m, sundayFirst) + daysIn(m)) / 7).ceil());
+double paperHeight(DateTime m, {bool sundayFirst = false}) =>
+    306 + 42.0 * (weekCount(m, sundayFirst: sundayFirst) - 5);
 
 class PaperMonth extends StatelessWidget {
   final DateTime month, today;
+  final DateTime? selectedDay;
+  final bool sundayFirst;
   final List<Charge> items;
   final void Function(int) navigate;
   final OpenDay open;
@@ -20,6 +25,8 @@ class PaperMonth extends StatelessWidget {
     required this.month,
     required this.today,
     required this.items,
+    this.selectedDay,
+    this.sundayFirst = false,
     required this.navigate,
     required this.open,
     required this.dragging,
@@ -27,7 +34,7 @@ class PaperMonth extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final grouped = items.grouped;
-    final offset = month.weekday - 1;
+    final offset = firstColumn(month, sundayFirst);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -103,12 +110,16 @@ class PaperMonth extends StatelessWidget {
                           'Vie',
                           'Sáb',
                           'Dom',
-                        ][i],
+                        ][(i + (sundayFirst ? 6 : 0)) % 7],
                         style: type(11.5, color: muted),
                       ),
                     ),
                   ),
-                for (var i = 0; i < weekCount(month) * 7; i++)
+                for (
+                  var i = 0;
+                  i < weekCount(month, sundayFirst: sundayFirst) * 7;
+                  i++
+                )
                   Positioned(
                     left: w * .108 + cell * (i % 7 - .5),
                     top: 81 + (i ~/ 7) * 42.0,
@@ -129,7 +140,7 @@ class PaperMonth extends StatelessWidget {
   }
 
   Widget _day(BuildContext context, DateTime date, List<Charge> charges) {
-    final current = date == today;
+    final current = date == today && selectedDay == null;
     final outside = date.month != month.month;
     final number = Center(
       child: Container(
@@ -154,6 +165,7 @@ class PaperMonth extends StatelessWidget {
       ),
     );
     if (outside) return number;
+    if (date == selectedDay) return const SizedBox.shrink();
     final logo = charges.isEmpty
         ? number
         : Center(child: DayMarks(charges, current));
