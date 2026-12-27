@@ -170,17 +170,27 @@ void main() {
   ) async {
     await load(t, size: const Size(360, 780));
     final paper = find.byKey(const Key('calendar-swipe'));
+    final balance = find.byKey(const Key('balance'));
+    final pageRect = t.getRect(paper), amountRect = t.getRect(balance);
+    final agendaTop = t.getTopLeft(find.text('Próximos').first).dy;
     for (final (delta, label) in const [
       (Offset(26, 0), 'Diciembre'),
-      (Offset(112, 0), 'Enero'),
-      (Offset(-108, 0), 'Diciembre'),
+      (Offset(-112, 0), 'Enero'),
+      (Offset(108, 0), 'Diciembre'),
       (Offset(0, -124), 'Enero'),
       (Offset(0, 112), 'Diciembre'),
-      (Offset(-106, 0), 'Noviembre'),
+      (Offset(106, 0), 'Noviembre'),
       (Offset(0, -106), 'Diciembre'),
     ]) {
       await t.drag(paper, delta);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 340));
+      expect(t.getRect(paper), pageRect);
+      expect(t.getRect(balance), amountRect);
       await t.pumpAndSettle();
+      expect(t.getRect(paper), pageRect);
+      expect(t.getRect(balance), amountRect);
+      expect(t.getTopLeft(find.text('Próximos').first).dy, agendaTop);
       expect(
         find.textContaining(label, findRichText: true),
         findsWidgets,
@@ -188,6 +198,35 @@ void main() {
       );
     }
     expect(pending(today), 5897);
+  });
+  screenTest('Catálogo, búsqueda y formulario personalizado centrados', (
+    t,
+  ) async {
+    await load(t, size: const Size(360, 780));
+    await t.tap(find.byTooltip('Añadir pago'));
+    await t.pumpAndSettle();
+    final custom = find.byKey(const Key('custom-payment'));
+    await t.drag(find.widgetWithText(ActionChip, 'Luz'), const Offset(0, -340));
+    await t.pumpAndSettle();
+    await t.ensureVisible(custom);
+    await t.pumpAndSettle();
+    expect(
+      t.getCenter(find.text('Crear pago personalizado')).dx,
+      closeTo(180, .5),
+    );
+    for (final term in ['Canva Pro', 'Xbox Game Pass', 'Mi recibo']) {
+      await t.enterText(find.byType(TextField), term);
+      await t.pumpAndSettle();
+      if (term != 'Mi recibo') {
+        expect(find.widgetWithText(ListTile, term), findsOneWidget);
+      }
+      expect(t.getCenter(find.text('Crear «$term»')).dx, closeTo(180, .5));
+    }
+    await t.tap(custom);
+    await t.pumpAndSettle();
+    for (final key in ['name', 'price', 'save']) {
+      expect(t.getCenter(find.byKey(Key(key))).dx, closeTo(180, .5));
+    }
   });
   screenTest('Recibo mensual sin monto, ingreso individual y cambio a fijo', (
     t,
@@ -451,9 +490,9 @@ void main() {
     expect(find.textContaining('Diciembre', findRichText: true), findsWidgets);
     expect(pending(today), 5897);
   });
-  screenTest('Los 65 SVG de marca se pueden cargar juntos', (t) async {
+  screenTest('Los 67 SVG de marca se pueden cargar juntos', (t) async {
     final logos = brands.where((e) => e.icon == null);
-    expect(logos.length, 65);
+    expect(logos.length, 67);
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(

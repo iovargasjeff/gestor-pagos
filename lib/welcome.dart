@@ -60,7 +60,7 @@ class _WelcomeState extends State<Welcome> with TickerProviderStateMixin {
       ((t - delay) / span).clamp(0, 1);
   @override
   Widget build(BuildContext context) {
-    final height = paperHeight(monthOf(widget.today));
+    const height = paperHeight;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -242,7 +242,10 @@ class _WelcomeState extends State<Welcome> with TickerProviderStateMixin {
     final bounce = Curves.bounceOut.transform(time);
     final start = Offset(w * x, (h - y * s) * bounce);
     final n = firstColumn(widget.today, false) + c.date.day - 1;
-    final end = Offset(w * (.108 + .1307 * (n % 7)), 101 + 42.0 * (n ~/ 7));
+    final end = Offset(
+      w * (.108 + .1307 * (n % 7)),
+      gridTop + rowHeight * (n ~/ 7 + .5),
+    );
     final t = Curves.easeInOutCubic.transform(phase(p, (i % 4) * .055, .835));
     final arc = math.sin(math.pi * t);
     final center =

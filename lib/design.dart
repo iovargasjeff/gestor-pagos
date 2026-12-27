@@ -167,6 +167,8 @@ const brands = [
   Brand('zoom', 'Zoom', 'Software', 0xff286df2, .72, 0xffffffff),
   Brand('microsoft', 'Microsoft 365', 'Software', 0xffffffff, .65),
   Brand('microsoft-onedrive', 'OneDrive', 'Nube', 0xffffffff, .74),
+  Brand('xbox', 'Xbox Game Pass', 'Juegos', 0xff107c10, .74, 0xffffffff),
+  Brand('canva', 'Canva Pro', 'Software', 0xff00afc0, .78, 0xffffffff),
   Brand('steam', 'Steam', 'Juegos', 0xff143760, .72, 0xffffffff),
   Brand('nvidia', 'GeForce NOW', 'Juegos', 0xff121312, .73),
   Brand('coursera', 'Coursera Plus', 'Educación', 0xff0650d5, .73, 0xffffffff),

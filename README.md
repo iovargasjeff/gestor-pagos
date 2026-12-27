@@ -10,9 +10,9 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
-## Pagos y gestos de la versión 0.1.2
+## Pagos y gestos de la versión 0.1.3
 
-Desliza sobre la hoja hacia la **derecha o arriba** para avanzar un mes. Para volver, desliza hacia la **izquierda o abajo**. Las flechas siguen disponibles. Mantén pulsada una ficha individual antes de arrastrarla para gestionar el servicio.
+Desliza el dedo **de derecha a izquierda o hacia arriba** para avanzar un mes. Para volver, desliza **de izquierda a derecha o hacia abajo**. La hoja reserva seis semanas para que el saldo y la agenda se mantengan en su sitio. Las flechas siguen disponibles. Mantén pulsada una ficha individual antes de arrastrarla para gestionar el servicio.
 
 Elige la frecuencia y el tipo de monto por separado.
 
@@ -40,7 +40,7 @@ Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobran
 
 ## Desarrollo
 
-La versión 0.1.2 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
+La versión 0.1.3 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
 
 ```sh
 flutter pub get

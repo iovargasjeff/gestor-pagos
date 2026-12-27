@@ -317,10 +317,8 @@ class _HomeState extends State<Home>
         ),
     ],
   );
-  Widget balance() {
-    final pending = store.data
-        .month(summary, store.currency)
-        .where((c) => !c.paid);
+  Widget balance(List<Charge> available) {
+    final pending = available.where((c) => !c.paid);
     final total = pending.total;
     final missing = pending.missing;
     final label = missing > 0
@@ -332,6 +330,8 @@ class _HomeState extends State<Home>
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
+          key: const Key('balance'),
+          width: double.infinity,
           height: 56,
           child: total == 0 && missing > 0
               ? FittedBox(
@@ -341,12 +341,19 @@ class _HomeState extends State<Home>
               : RollingAmount(money(total, store.currency)),
         ),
         const SizedBox(height: 4),
-        AnimatedSwitcher(
-          duration: motion(context, 260),
-          child: Text(
-            label,
-            key: ValueKey(label),
-            style: type(14, color: secondary),
+        SizedBox(
+          height: 20,
+          child: AnimatedSwitcher(
+            duration: motion(context, 260),
+            child: FittedBox(
+              key: ValueKey(label),
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: type(14, color: secondary),
+              ),
+            ),
           ),
         ),
       ],
@@ -365,13 +372,13 @@ class _HomeState extends State<Home>
   }
 
   Widget paper(List<Charge> charges, bool wide) {
-    final height = paperHeight(month, sundayFirst: wide);
+    const height = paperHeight;
     return GestureDetector(
       key: const Key('calendar-swipe'),
       behavior: HitTestBehavior.opaque,
       dragStartBehavior: DragStartBehavior.down,
       onHorizontalDragStart: _startSwipe,
-      onHorizontalDragUpdate: (d) => _distance += d.delta.dx,
+      onHorizontalDragUpdate: (d) => _distance -= d.delta.dx,
       onHorizontalDragEnd: _endSwipe,
       onVerticalDragStart: _startSwipe,
       onVerticalDragUpdate: (d) => _distance -= d.delta.dy,
@@ -534,7 +541,9 @@ class _HomeState extends State<Home>
                     final wide = box.maxWidth >= 760;
                     final h = box.maxHeight;
                     final gutter = box.maxWidth < 365 ? 16.0 : 24.0;
-                    final available = store.data.month(summary, store.currency);
+                    final available = summary == month
+                        ? charges
+                        : store.data.month(summary, store.currency);
                     final compact = h < 750;
                     final top = h < 690
                             ? 5.0
@@ -544,15 +553,10 @@ class _HomeState extends State<Home>
                         gap = h < 690
                             ? 26.0
                             : compact
-                            ? 38.0
-                            : 50.0;
+                            ? 32.0
+                            : 44.0;
                     final fixed =
-                        52 +
-                        top +
-                        80 +
-                        gap +
-                        paperHeight(month, sundayFirst: wide) +
-                        (compact ? 26 : 42);
+                        52 + top + 80 + gap + paperHeight + (compact ? 26 : 42);
                     final scale =
                         MediaQuery.textScalerOf(context).scale(14) / 14;
                     final agendaH = math.max(
@@ -563,7 +567,7 @@ class _HomeState extends State<Home>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SizedBox(height: top),
-                        balance(),
+                        balance(available),
                         SizedBox(height: gap),
                         paper(charges, wide),
                       ],
@@ -637,7 +641,8 @@ class _HomeState extends State<Home>
                               ],
                             ),
                           )
-                        : Center(
+                        : Align(
+                            alignment: Alignment.topCenter,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 490),
                               child: SingleChildScrollView(

@@ -76,6 +76,8 @@ Se mantiene la proporción de cada marca y se aplica el color de la ficha en Flu
 | Zoom | Software | [SVG](https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/zoom.svg) |
 | Microsoft 365 | Software | [SVG](https://raw.githubusercontent.com/gilbarbara/logos/main/logos/microsoft-icon.svg) |
 | OneDrive | Nube | [SVG](https://raw.githubusercontent.com/gilbarbara/logos/main/logos/microsoft-onedrive.svg) |
+| Xbox Game Pass | Juegos | [SVG](https://cdn.jsdelivr.net/npm/simple-icons@v11/icons/xbox.svg) |
+| Canva Pro | Software | [SVG](https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/canva.svg) |
 | Steam | Juegos | [SVG](https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/steam.svg) |
 | GeForce NOW | Juegos | [SVG](https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/nvidia-color.svg) |
 | Coursera Plus | Educación | [SVG](https://cdn.jsdelivr.net/npm/simple-icons@v13/icons/coursera.svg) |

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'calendar.dart' show calendarRows;
 import 'controls.dart';
 import 'domain.dart';
 import 'design.dart';
@@ -33,8 +34,6 @@ class _DateSheetState extends State<_DateSheet> {
   @override
   Widget build(BuildContext context) {
     final blanks = month.weekday - 1;
-    final count = daysIn(month);
-    final rows = ((blanks + count) / 7).ceil();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -157,7 +156,7 @@ class _DateSheetState extends State<_DateSheet> {
                         child: Column(
                           key: ValueKey(month),
                           children: [
-                            for (int r = 0; r < rows; r++)
+                            for (int r = 0; r < calendarRows; r++)
                               Row(
                                 children: [
                                   for (int col = 0; col < 7; col++)

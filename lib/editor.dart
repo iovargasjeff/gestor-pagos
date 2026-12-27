@@ -295,6 +295,26 @@ class _EditorState extends State<_Editor> {
     bool exists(Brand b) => widget.store.data.services.any(
       (s) => s.brand == b.key && s.status == Status.active,
     );
+    Widget customPayment() => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: TextButton(
+        key: const Key('custom-payment'),
+        style: TextButton.styleFrom(
+          backgroundColor: chip,
+          foregroundColor: ink,
+          minimumSize: const Size.fromHeight(48),
+          shape: const StadiumBorder(),
+        ),
+        onPressed: () => select(brands.last),
+        child: Text(
+          q.isEmpty
+              ? 'Crear pago personalizado'
+              : 'Crear «${search.text.trim()}»',
+          textAlign: TextAlign.center,
+          style: type(15, weight: w6),
+        ),
+      ),
+    );
     return Column(
       key: const ValueKey('catalog'),
       children: [
@@ -411,16 +431,7 @@ class _EditorState extends State<_Editor> {
                 Text('Todos los servicios', style: type(18, weight: w6)),
                 const SizedBox(height: 6),
               ],
-              if (q.isEmpty && filter == 'Todos')
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Mark('personal'),
-                  title: Text(
-                    'Crear pago personalizado',
-                    style: type(15, weight: w6),
-                  ),
-                  onTap: () => select(brands.last),
-                ),
+              if (q.isEmpty && filter == 'Todos') customPayment(),
               for (final b in all)
                 ListTile(
                   key: ValueKey('service-${b.key}'),
@@ -434,14 +445,7 @@ class _EditorState extends State<_Editor> {
                       : null,
                   onTap: () => select(b),
                 ),
-              if (q.isNotEmpty || filter != 'Todos')
-                OptionRow(
-                  q.isEmpty
-                      ? 'Crear pago personalizado'
-                      : 'Crear «${search.text.trim()}»',
-                  leading: const Mark('personal'),
-                  onTap: () => select(brands.last),
-                ),
+              if (q.isNotEmpty || filter != 'Todos') customPayment(),
             ],
           ),
         ),
@@ -512,6 +516,7 @@ class _EditorState extends State<_Editor> {
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
                     hintText: 'Nombre del pago',
                     isDense: true,
                   ),
@@ -557,6 +562,7 @@ class _EditorState extends State<_Editor> {
                   textAlign: TextAlign.center,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
+                    contentPadding: EdgeInsets.zero,
                     hintText: perReceipt ? 'Por definir' : money(0, currency),
                     hintStyle: type(
                       perReceipt ? 32 : 40,

@@ -8,10 +8,10 @@ import 'domain.dart';
 typedef OpenDay = void Function(DateTime, List<Charge>, Offset);
 int firstColumn(DateTime m, bool sundayFirst) =>
     (monthOf(m).weekday - (sundayFirst ? 0 : 1)) % 7;
-int weekCount(DateTime m, {bool sundayFirst = false}) =>
-    math.max(5, ((firstColumn(m, sundayFirst) + daysIn(m)) / 7).ceil());
-double paperHeight(DateTime m, {bool sundayFirst = false}) =>
-    306 + 42.0 * (weekCount(m, sundayFirst: sundayFirst) - 5);
+// La hoja y los destinos de la animación comparten la misma cuadrícula.
+const calendarRows = 6;
+const gridTop = 81.0, rowHeight = 38.0;
+const paperHeight = gridTop + rowHeight * calendarRows + 15;
 
 class PaperMonth extends StatelessWidget {
   final DateTime month, today;
@@ -116,16 +116,12 @@ class PaperMonth extends StatelessWidget {
                       ),
                     ),
                   ),
-                for (
-                  var i = 0;
-                  i < weekCount(month, sundayFirst: sundayFirst) * 7;
-                  i++
-                )
+                for (var i = 0; i < calendarRows * 7; i++)
                   Positioned(
                     left: w * .108 + cell * (i % 7 - .5),
-                    top: 81 + (i ~/ 7) * 42.0,
+                    top: gridTop + (i ~/ 7) * rowHeight,
                     width: cell,
-                    height: 42,
+                    height: rowHeight,
                     child: _day(
                       context,
                       DateTime(month.year, month.month, 1 + i - offset),
