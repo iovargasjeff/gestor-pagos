@@ -152,10 +152,7 @@ class _Group extends StatelessWidget {
                               alignment: Alignment.centerRight,
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                money(
-                                  group.total,
-                                  group.first.service.currency,
-                                ),
+                                group.subtotal,
                                 style: type(18, weight: w6),
                               ),
                             ),
@@ -192,7 +189,7 @@ class _Group extends StatelessWidget {
                                     color: paidGreen,
                                   ),
                                 Text(
-                                  money(c.amount, c.service.currency),
+                                  c.displayAmount,
                                   style: type(
                                     15.5,
                                     color: const Color(0xff555559),

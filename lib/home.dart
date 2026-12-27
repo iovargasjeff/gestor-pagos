@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'actions.dart';
 import 'agenda.dart';
@@ -317,11 +318,14 @@ class _HomeState extends State<Home>
     ],
   );
   Widget balance() {
-    final total = store.data
+    final pending = store.data
         .month(summary, store.currency)
-        .where((c) => !c.paid)
-        .total;
-    final label = monthOf(today) == summary
+        .where((c) => !c.paid);
+    final total = pending.total;
+    final missing = pending.missing;
+    final label = missing > 0
+        ? 'Pendiente · $missing por definir'
+        : monthOf(today) == summary
         ? 'Pendiente este mes'
         : 'Pendiente en ${monthName(summary).toLowerCase()}';
     return Column(
@@ -329,7 +333,12 @@ class _HomeState extends State<Home>
       children: [
         SizedBox(
           height: 56,
-          child: RollingAmount(money(total, store.currency)),
+          child: total == 0 && missing > 0
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Por definir', style: type(38, weight: w6)),
+                )
+              : RollingAmount(money(total, store.currency)),
         ),
         const SizedBox(height: 4),
         AnimatedSwitcher(
@@ -346,93 +355,115 @@ class _HomeState extends State<Home>
 
   DateTime? preview;
   final backFace = GlobalKey();
+  double _distance = 0;
+  void _startSwipe(DragStartDetails _) => _distance = 0;
+  void _endSwipe(DragEndDetails _) {
+    if (_distance.abs() >= 44 && !busy && dragged == null) {
+      navigate(_distance > 0 ? 1 : -1);
+    }
+    _distance = 0;
+  }
+
   Widget paper(List<Charge> charges, bool wide) {
     final height = paperHeight(month, sundayFirst: wide);
-    return SizedBox(
-      height: height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        fit: StackFit.expand,
-        children: [
-          for (int n = 2; n > 0; n--)
-            Positioned(
-              left: n * 1.4,
-              right: n * 1.4,
-              top: n * 3.5,
-              bottom: n * -3.5,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xfff6f6f6),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xffdbdbdc)),
-                  boxShadow: n == 2
-                      ? const [
-                          BoxShadow(
-                            offset: Offset(0, 9),
-                            blurRadius: 20,
-                            color: Color(0x12000000),
-                          ),
-                        ]
-                      : null,
-                ),
-              ),
-            ),
-          if (preview case final target?)
-            ExcludeSemantics(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  key: backFace,
-                  child: PaperMonth(
-                    sundayFirst: wide,
-                    month: target,
-                    today: today,
-                    items: store.data.month(target, store.currency),
-                    navigate: navigate,
-                    open: open,
-                    dragging: (_) {},
+    return GestureDetector(
+      key: const Key('calendar-swipe'),
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: _startSwipe,
+      onHorizontalDragUpdate: (d) => _distance += d.delta.dx,
+      onHorizontalDragEnd: _endSwipe,
+      onVerticalDragStart: _startSwipe,
+      onVerticalDragUpdate: (d) => _distance -= d.delta.dy,
+      onVerticalDragEnd: _endSwipe,
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            for (int n = 2; n > 0; n--)
+              Positioned(
+                left: n * 1.4,
+                right: n * 1.4,
+                top: n * 3.5,
+                bottom: n * -3.5,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xfff6f6f6),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xffdbdbdc)),
+                    boxShadow: n == 2
+                        ? const [
+                            BoxShadow(
+                              offset: Offset(0, 9),
+                              blurRadius: 20,
+                              color: Color(0x12000000),
+                            ),
+                          ]
+                        : null,
                   ),
                 ),
               ),
-            ),
-          RepaintBoundary(
-            key: face,
-            child: PaperMonth(
-              sundayFirst: wide,
-              selectedDay: selectedDay,
-              month: month,
-              today: today,
-              items: charges,
-              navigate: navigate,
-              open: open,
-              dropZone: dropZone,
-              dragging: (c) {
-                if (mounted) {
-                  dropZone.value = null;
-                  setState(() => dragged = c);
-                }
-              },
-            ),
-          ),
-          const IgnorePointer(child: CustomPaint(painter: RingPainter())),
-          if (sheet != null) ...[
-            IgnorePointer(
-              child: CustomPaint(painter: TurnPainter(sheet!, turn, reversing)),
-            ),
-            AnimatedBuilder(
-              animation: turn,
-              builder: (_, __) => IgnorePointer(
-                child: Opacity(
-                  opacity:
-                      (reversing ? 1 - turn.value : turn.value) > .77 ||
-                          (reversing ? 1 - turn.value : turn.value) < .39
-                      ? 1
-                      : 0,
-                  child: const CustomPaint(painter: RingPainter()),
+            if (preview case final target?)
+              ExcludeSemantics(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    key: backFace,
+                    child: PaperMonth(
+                      sundayFirst: wide,
+                      month: target,
+                      today: today,
+                      items: store.data.month(target, store.currency),
+                      navigate: navigate,
+                      open: open,
+                      dragging: (_) {},
+                    ),
+                  ),
                 ),
               ),
+            RepaintBoundary(
+              key: face,
+              child: PaperMonth(
+                sundayFirst: wide,
+                selectedDay: selectedDay,
+                month: month,
+                today: today,
+                items: charges,
+                navigate: navigate,
+                open: open,
+                dropZone: dropZone,
+                dragging: (c) {
+                  if (mounted) {
+                    dropZone.value = null;
+                    setState(() => dragged = c);
+                  }
+                },
+              ),
             ),
+            const IgnorePointer(child: CustomPaint(painter: RingPainter())),
+            if (sheet != null) ...[
+              IgnorePointer(
+                child: CustomPaint(
+                  painter: TurnPainter(sheet!, turn, reversing),
+                ),
+              ),
+              AnimatedBuilder(
+                animation: turn,
+                builder: (_, __) => IgnorePointer(
+                  child: Opacity(
+                    opacity:
+                        (reversing ? 1 - turn.value : turn.value) > .77 ||
+                            (reversing ? 1 - turn.value : turn.value) < .39
+                        ? 1
+                        : 0,
+                    child: const CustomPaint(painter: RingPainter()),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

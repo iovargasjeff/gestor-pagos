@@ -70,6 +70,11 @@ class _EditorState extends State<_Editor> {
   late DateTime date = widget.date;
   late String currency = widget.store.currency;
   Period period = Period.monthly;
+  bool variable = false;
+  bool get perReceipt => period != Period.once && variable;
+  bool get validAmount =>
+      parsePrice(amount.text) != null ||
+      (perReceipt && amount.text.trim().isEmpty);
   bool trial = false, saving = false;
   String? error;
   @override
@@ -96,6 +101,8 @@ class _EditorState extends State<_Editor> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       chosen = b;
+      period = Period.monthly;
+      variable = const {'luz', 'agua'}.contains(b.key);
       trial = false;
       date = widget.date;
       amount.clear();
@@ -114,7 +121,7 @@ class _EditorState extends State<_Editor> {
 
   Future<void> submit() async {
     final price = parsePrice(amount.text);
-    if (price == null || name.text.trim().isEmpty || saving) return;
+    if (!validAmount || name.text.trim().isEmpty || saving) return;
     setState(() {
       saving = true;
       error = null;
@@ -124,12 +131,12 @@ class _EditorState extends State<_Editor> {
       brand: chosen!.key,
       category: chosen!.category,
       start: date,
-      price: price,
+      price: perReceipt ? null : price,
       currency: currency,
       period: period,
     );
     try {
-      await widget.store.add(s);
+      await widget.store.add(s, firstAmount: perReceipt ? price : null);
       if (mounted) Navigator.pop(context, s);
     } catch (_) {
       if (mounted) {
@@ -473,8 +480,7 @@ class _EditorState extends State<_Editor> {
   }
 
   Widget form(Brand b) {
-    final valid =
-        parsePrice(amount.text) != null && name.text.trim().isNotEmpty;
+    final valid = validAmount && name.text.trim().isNotEmpty;
     return Column(
       key: const ValueKey('form'),
       children: [
@@ -551,8 +557,12 @@ class _EditorState extends State<_Editor> {
                   textAlign: TextAlign.center,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: money(0, currency),
-                    hintStyle: type(40, weight: w6, color: Colors.black26),
+                    hintText: perReceipt ? 'Por definir' : money(0, currency),
+                    hintStyle: type(
+                      perReceipt ? 32 : 40,
+                      weight: w6,
+                      color: Colors.black26,
+                    ),
                     border: InputBorder.none,
                     isDense: true,
                     errorText:
@@ -580,7 +590,23 @@ class _EditorState extends State<_Editor> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                if (period != Period.once) ...[
+                  const SizedBox(height: 20),
+                  Segments(
+                    const ['Monto fijo', 'Monto variable'],
+                    variable ? 1 : 0,
+                    (v) => setState(() => variable = v == 1),
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    perReceipt
+                        ? 'El monto solo se aplica al primer recibo. Puedes dejarlo en blanco hasta que llegue.'
+                        : 'Se repetirá el mismo monto en cada vencimiento.',
+                    textAlign: TextAlign.center,
+                    style: type(13, color: secondary),
+                  ),
+                ],
+                const SizedBox(height: 18),
                 Container(
                   decoration: BoxDecoration(
                     color: const Color(0xfff8f8fa),
@@ -667,12 +693,6 @@ class _EditorState extends State<_Editor> {
                         ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Podrás ajustar el importe de cada recibo al llegar la factura.',
-                  textAlign: TextAlign.center,
-                  style: type(13, color: secondary),
                 ),
                 const SizedBox(height: 12),
               ],

@@ -165,6 +165,79 @@ void main() {
     });
   }
 
+  screenTest('Deslizar sobre el papel en ambas direcciones y ambos ejes', (
+    t,
+  ) async {
+    await load(t, size: const Size(360, 780));
+    final paper = find.byKey(const Key('calendar-swipe'));
+    for (final (delta, label) in const [
+      (Offset(26, 0), 'Diciembre'),
+      (Offset(112, 0), 'Enero'),
+      (Offset(-108, 0), 'Diciembre'),
+      (Offset(0, -124), 'Enero'),
+      (Offset(0, 112), 'Diciembre'),
+      (Offset(-106, 0), 'Noviembre'),
+      (Offset(0, -106), 'Diciembre'),
+    ]) {
+      await t.drag(paper, delta);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining(label, findRichText: true),
+        findsWidgets,
+        reason: 'Gesto $delta',
+      );
+    }
+    expect(pending(today), 5897);
+  });
+  screenTest('Recibo mensual sin monto, ingreso individual y cambio a fijo', (
+    t,
+  ) async {
+    await load(t, size: const Size(360, 780));
+    await t.tap(find.byTooltip('Añadir pago'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ActionChip, 'Luz'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Frecuencia'));
+    await t.pumpAndSettle();
+    await capture(t, 'frecuencia');
+    await t.tap(find.text('Mensual').last);
+    await t.pumpAndSettle();
+    await capture(t, 'sin-monto');
+    await t.tap(find.byKey(const Key('save')));
+    await t.pumpAndSettle();
+    expect(db.data.month(today, 'USD').missing, 1);
+    expect(pending(today), 5897);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await capture(t, 'pendiente-variable');
+    await t.tap(find.text('Luz').last);
+    await t.pumpAndSettle();
+    expect(find.text('Marcar como pagado'), findsNothing);
+    await t.tap(find.text('Ingresar monto'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '48,24');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(pending(today), 10721);
+    expect(db.data.month(monthOf(today, 1), 'USD').missing, 1);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Luz').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tipo de monto'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Monto fijo'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '54');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(pending(today), 10721);
+    expect(pending(monthOf(today, 1)), 7396 + 5400);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+  });
   screenTest('A · Mes, cambio de año y navegación inversa', (t) async {
     await load(t);
     await capture(t, 'inicio');

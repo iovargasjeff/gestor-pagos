@@ -46,13 +46,15 @@ class Service {
     this.status = Status.active,
     this.sample = false,
   });
-  final int id, price;
+  final int id;
+  // Un importe nulo deja cada vencimiento por definir.
+  final int? price;
   final String name, brand, currency, category;
   final Period period;
   final DateTime start;
   final Status status;
   final bool sample;
-  Map<String, Object> row() => {
+  Map<String, Object?> row() => {
     'name': name,
     'brand': brand,
     'category': category,
@@ -69,7 +71,7 @@ class Service {
     brand: r['brand'] as String,
     category: r['category'] as String,
     start: DateTime.parse(r['start'] as String),
-    price: r['price'] as int,
+    price: r['price'] as int?,
     currency: r['currency'] as String,
     period: Period.values.byName(r['period'] as String),
     status: Status.values.byName(r['status'] as String),
@@ -137,14 +139,30 @@ List<Charge> previewCharges(DateTime today) {
 class Charge {
   final Service service;
   final DateTime date;
-  final int amount;
+  final int? amount;
+  final bool variable;
   final bool paid;
-  const Charge(this.service, this.date, this.amount, this.paid);
+  const Charge(
+    this.service,
+    this.date,
+    this.amount,
+    this.paid, {
+    this.variable = false,
+  });
+  String get displayAmount =>
+      amount == null ? 'Por definir' : money(amount!, service.currency);
   ChargeKey get key => (service.id, keyDate(date));
 }
 
 extension Charges on Iterable<Charge> {
-  int get total => fold(0, (v, c) => v + c.amount);
+  int get total => fold(0, (v, c) => v + (c.amount ?? 0));
+  int get missing => where((c) => c.amount == null).length;
+  String get subtotal {
+    if (missing == length) return 'Por definir';
+    final value = money(total, first.service.currency);
+    return missing == 0 ? value : '$value + $missing por definir';
+  }
+
   Map<int, List<Charge>> get grouped {
     final result = <int, List<Charge>>{};
     for (final c in this) {
@@ -154,10 +172,13 @@ extension Charges on Iterable<Charge> {
   }
 }
 
+typedef Rate = ({DateTime from, int? amount});
+
 class Ledger {
   final List<Service> services;
   final Map<ChargeKey, Payment> payments;
-  const Ledger(this.services, this.payments);
+  final Map<int, List<Rate>> rates;
+  const Ledger(this.services, this.payments, [this.rates = const {}]);
   List<Charge> month(DateTime date, String currency) {
     final result = <Charge>[];
     for (final s in services) {
@@ -165,7 +186,20 @@ class Ledger {
       for (final d in s.dates(date)) {
         final entry = payments[(s.id, keyDate(d))];
         if (s.status != Status.active && entry?.paid != true) continue;
-        result.add(Charge(s, d, entry?.price ?? s.price, entry?.paid ?? false));
+        int? price = s.price;
+        for (final rule in rates[s.id] ?? const <Rate>[]) {
+          if (rule.from.isAfter(d)) break;
+          price = rule.amount;
+        }
+        result.add(
+          Charge(
+            s,
+            d,
+            entry?.price ?? price,
+            entry?.paid ?? false,
+            variable: price == null,
+          ),
+        );
       }
     }
     result.sort((a, b) {

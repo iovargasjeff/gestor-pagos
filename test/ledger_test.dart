@@ -5,6 +5,109 @@ import 'package:gestor_pagos/store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  test(
+    'Migrar v1 conserva pagos y admite cambios de monto desde una fecha',
+    () async {
+      sqfliteFfiInit();
+      final dir = await Directory.systemTemp.createTemp('v1_pagos');
+      final path = '${dir.path}/pagos.sqlite';
+      final old = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await db.execute(
+              '''CREATE TABLE services(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, brand TEXT NOT NULL,
+ category TEXT NOT NULL,start TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>0),
+ currency TEXT NOT NULL,period TEXT NOT NULL,status TEXT NOT NULL,sample INTEGER NOT NULL)''',
+            );
+            await db.execute(
+              '''CREATE TABLE payments(
+ service INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE, due TEXT NOT NULL,
+ amount INTEGER NOT NULL CHECK(amount>0), paid INTEGER NOT NULL, PRIMARY KEY(service,due))''',
+            );
+            await db.execute(
+              'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+            );
+            await db.execute("INSERT INTO settings VALUES ('currency','USD')");
+            await db.execute(
+              "INSERT INTO services VALUES (14,'Luz','luz','Servicios','2026-12-31',4800,'USD','monthly','active',0)",
+            );
+            await db.execute(
+              "INSERT INTO payments VALUES(14,'2026-12-31',5100,1)",
+            );
+          },
+        ),
+      );
+      await old.close();
+      Future<PaymentStore> open() =>
+          PaymentStore.open(factory: databaseFactoryFfi, path: path);
+      var db = await open();
+      addTearDown(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+      Charge bill(int month) =>
+          db.data.month(DateTime(2027, month), db.currency).single;
+      expect(db.currency, 'USD');
+      expect(bill(0).paid, isTrue);
+      expect(bill(0).amount, 5100);
+      expect(bill(1).amount, 4800);
+      await db.changeRate(bill(2), null);
+      expect(bill(2).amount, isNull);
+      expect(bill(2).date.day, 28);
+      await expectLater(db.record(bill(2), paid: true), throwsArgumentError);
+      await db.record(bill(2), amount: 3710, paid: true);
+      await db.changeRate(bill(4), 6255);
+      await db.close();
+      db = await open();
+      expect(bill(0).paid, isTrue);
+      expect(bill(1).amount, 4800);
+      expect(bill(2).amount, 3710);
+      expect(bill(2).paid, isTrue);
+      expect(bill(3).amount, isNull);
+      expect(bill(4).amount, 6255);
+      expect(bill(5).amount, 6255);
+      await db.delete(bill(1).service);
+      expect(db.data.rates, isEmpty);
+      expect(db.data.payments, isEmpty);
+    },
+  );
+
+  test('El primer recibo no se traslada al siguiente mes', () async {
+    sqfliteFfiInit();
+    final db = await PaymentStore.open(
+      factory: databaseFactoryFfi,
+      path: inMemoryDatabasePath,
+    );
+    addTearDown(db.close);
+    final start = DateTime(2027, 1, 10);
+    for (final (name, price, period) in [
+      ('Luz', null, Period.monthly),
+      ('Fijo', 4500, Period.monthly),
+      ('Una vez', 300, Period.once),
+    ]) {
+      await db.add(
+        Service(
+          name: name,
+          brand: 'personal',
+          category: 'Otros',
+          start: start,
+          currency: 'PEN',
+          period: period,
+          price: price,
+        ),
+        firstAmount: price == null ? 8630 : null,
+      );
+    }
+    expect(db.data.month(start, 'PEN').total, 13430);
+    final next = db.data.month(monthOf(start, 1), 'PEN');
+    expect(next.length, 2);
+    expect(next.missing, 1);
+    expect(next.total, 4500);
+    expect(next.first.displayAmount, 'Por definir');
+  });
   test('Céntimos y recurrencia conservan el día original', () {
     expect(parsePrice('9,9'), 990);
     expect(parsePrice('10.999'), isNull);

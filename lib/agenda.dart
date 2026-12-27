@@ -22,7 +22,7 @@ class _AgendaState extends State<Agenda> {
     final rows = widget.items.where((c) => c.paid == paid).toList();
     rows.sort((a, b) {
       final main = switch (order) {
-        Ordering.price => b.amount.compareTo(a.amount),
+        Ordering.price => (b.amount ?? 0).compareTo(a.amount ?? 0),
         Ordering.name => a.service.name.toLowerCase().compareTo(
           b.service.name.toLowerCase(),
         ),
@@ -165,11 +165,13 @@ class _AgendaState extends State<Agenda> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    money(first.amount, first.service.currency),
+                    first.displayAmount,
                     style: type(
                       14.5,
                       weight: w6,
-                      color: first.paid ? secondary : ink,
+                      color: first.paid || first.amount == null
+                          ? secondary
+                          : ink,
                     ),
                   ),
                 ),

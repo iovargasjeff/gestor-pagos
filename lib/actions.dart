@@ -5,7 +5,7 @@ import 'design.dart';
 import 'domain.dart';
 import 'store.dart';
 
-enum Change { pay, price, pause, cancel, delete }
+enum Change { pay, price, rate, pause, cancel, delete }
 
 Future<void> updateCharge(
   BuildContext context,
@@ -32,7 +32,7 @@ Future<void> updateCharge(
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            money(c.amount, s.currency),
+            c.displayAmount,
             textAlign: TextAlign.center,
             style: type(39, weight: w6),
           ),
@@ -45,18 +45,35 @@ Future<void> updateCharge(
         ),
         const SizedBox(height: 23),
         Capsule(
-          c.paid ? 'Marcar pendiente' : 'Marcar como pagado',
-          () => Navigator.pop(ctx, Change.pay),
+          c.amount == null
+              ? 'Ingresar monto'
+              : c.paid
+              ? 'Marcar pendiente'
+              : 'Marcar como pagado',
+          () =>
+              Navigator.pop(ctx, c.amount == null ? Change.price : Change.pay),
           dark: true,
         ),
         const SizedBox(height: 20),
         CardRows([
-          OptionRow(
-            'Editar importe de este pago',
-            leading: const Glyph('editar'),
-            trailing: const Glyph('siguiente', size: 16, color: secondary),
-            onTap: () => Navigator.pop(ctx, Change.price),
-          ),
+          if (c.amount != null)
+            OptionRow(
+              'Editar importe de este pago',
+              leading: const Glyph('editar'),
+              trailing: const Glyph('siguiente', size: 16, color: secondary),
+              onTap: () => Navigator.pop(ctx, Change.price),
+            ),
+          if (s.period != Period.once && s.status == Status.active)
+            OptionRow(
+              'Tipo de monto',
+              leading: const Glyph('lista'),
+              trailing: Pill(
+                c.variable ? 'Variable' : 'Fijo',
+                bg: pillColor,
+                color: ink,
+              ),
+              onTap: () => Navigator.pop(ctx, Change.rate),
+            ),
           if (s.status == Status.active) ...[
             OptionRow(
               'Pausar servicio',
@@ -97,6 +114,17 @@ Future<void> updateCharge(
         final amount = await panel<int>(context, (_) => _Price(c.amount));
         if (amount == null) return;
         await store.record(c, amount: amount);
+        notice = 'Monto guardado para este recibo';
+      case Change.rate:
+        final rule = await panel<({int? amount})>(
+          context,
+          (_) => _Price(c.amount, rate: c),
+        );
+        if (rule == null) return;
+        await store.changeRate(c, rule.amount);
+        notice = rule.amount == null
+            ? 'Monto variable activado'
+            : 'Monto fijo actualizado';
       case Change.pause:
       case Change.cancel:
         await store.status(
@@ -165,31 +193,55 @@ Future<void> updateCharge(
 }
 
 class _Price extends StatefulWidget {
-  final int cents;
-  const _Price(this.cents);
+  final int? cents;
+  final Charge? rate;
+  const _Price(this.cents, {this.rate});
   @override
   State<_Price> createState() => _PriceState();
 }
 
 class _PriceState extends State<_Price> {
-  late String text = (widget.cents / 100).toStringAsFixed(2);
+  late String text = widget.cents == null
+      ? ''
+      : (widget.cents! / 100).toStringAsFixed(2);
+  late bool variable = widget.rate?.variable ?? false;
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('Editar importe'),
-      TextFormField(
-        initialValue: text,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        onChanged: (s) => setState(() => text = s),
-        textAlign: TextAlign.center,
-        style: type(38, weight: w6),
-        decoration: const InputDecoration(border: InputBorder.none),
+      SheetTitle(
+        widget.rate != null
+            ? 'Tipo de monto'
+            : widget.cents == null
+            ? 'Ingresar monto'
+            : 'Editar importe',
       ),
+      if (widget.rate != null) ...[
+        Segments(
+          const ['Monto fijo', 'Monto variable'],
+          variable ? 1 : 0,
+          (i) => setState(() => variable = i == 1),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (!variable)
+        TextFormField(
+          initialValue: text,
+          autofocus: widget.rate == null,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (s) => setState(() => text = s),
+          textAlign: TextAlign.center,
+          style: type(38, weight: w6),
+          decoration: const InputDecoration(
+            border: InputBorder.none,
+            hintText: '0.00',
+          ),
+        ),
       Text(
-        'Solo cambia este recibo.',
+        widget.rate == null
+            ? 'Solo cambia este recibo.'
+            : 'Desde el ${DateFormat.yMMMMd("es").format(widget.rate!.date)}, ${variable ? "ingresarás el monto de cada recibo" : "se repetirá este monto"}. Se conservan los importes ya registrados.',
         textAlign: TextAlign.center,
         style: type(14, color: secondary),
       ),
@@ -199,9 +251,17 @@ class _PriceState extends State<_Price> {
           minimumSize: const Size(0, 50),
           backgroundColor: ink,
         ),
-        onPressed: parsePrice(text) == null
+        onPressed: !variable && parsePrice(text) == null
             ? null
-            : () => Navigator.pop(context, parsePrice(text)),
+            : () {
+                if (widget.rate == null) {
+                  Navigator.pop(context, parsePrice(text));
+                } else {
+                  Navigator.pop(context, (
+                    amount: variable ? null : parsePrice(text),
+                  ));
+                }
+              },
         child: const Text('Guardar'),
       ),
     ],

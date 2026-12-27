@@ -41,10 +41,8 @@ class _InsightsState extends State<Insights> {
   late final charges = at(0);
   late final series = List.generate(12, (i) => at(i - 9));
   // La proyección conserva el coste real de las excepciones ya registradas.
-  late final annual = List.generate(
-    12,
-    (i) => at(i).total,
-  ).fold<int>(0, (a, b) => a + b);
+  late final forecast = List.generate(12, at).expand((x) => x).toList();
+  late final annual = forecast.total;
   late final prior = List.generate(
     12,
     (i) => at(i - 12).total,
@@ -56,6 +54,7 @@ class _InsightsState extends State<Insights> {
   List<Bar> grouped() {
     final map = <Object, Bar>{};
     for (final c in charges) {
+      if (c.amount == null) continue;
       final s = c.service;
       final category = s.brand == 'chatgpt' ? 'IA' : s.category;
       final key = segment == 0 ? s.id : category;
@@ -63,7 +62,7 @@ class _InsightsState extends State<Insights> {
         title: segment == 0 ? s.name : category,
         brand: segment == 0 ? s.brand : null,
         category: category,
-        amount: (map[key]?.amount ?? 0) + c.amount,
+        amount: (map[key]?.amount ?? 0) + c.amount!,
       );
     }
     return map.values.toList()..sort((a, b) => b.amount.compareTo(a.amount));
@@ -170,7 +169,9 @@ class _InsightsState extends State<Insights> {
                 RollingAmount(money(average, code)),
                 const SizedBox(height: 6),
                 Text(
-                  'Promedio mensual',
+                  forecast.missing > 0
+                      ? 'Promedio de montos conocidos'
+                      : 'Promedio mensual',
                   textAlign: TextAlign.center,
                   style: type(15, weight: w5, color: secondary),
                 ),
@@ -180,7 +181,16 @@ class _InsightsState extends State<Insights> {
                   textAlign: TextAlign.center,
                   style: type(13, color: secondary),
                 ),
-                if (prior > 0)
+                if (forecast.missing > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Hay ${forecast.missing} por definir en la proyección.',
+                      textAlign: TextAlign.center,
+                      style: type(13, color: secondary),
+                    ),
+                  ),
+                if (prior > 0 && forecast.missing == 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
@@ -207,8 +217,12 @@ class _InsightsState extends State<Insights> {
                         ),
                       ),
                       child: bars.isEmpty
-                          ? const Center(
-                              child: Text('Aún no hay pagos en este mes'),
+                          ? Center(
+                              child: Text(
+                                charges.isEmpty
+                                    ? 'Aún no hay pagos en este mes'
+                                    : 'Falta ingresar los montos del mes',
+                              ),
                             )
                           : _chart(bars, maxValue, segment),
                     ),
@@ -237,7 +251,9 @@ class _InsightsState extends State<Insights> {
                 const SizedBox(height: 14),
                 if (segment == 2) ...[
                   Text(
-                    '${money(series[selected].total, code)} en total',
+                    series[selected].missing > 0
+                        ? series[selected].subtotal
+                        : '${money(series[selected].total, code)} en total',
                     style: type(14, color: secondary),
                   ),
                   for (final c in series[selected])
@@ -250,11 +266,16 @@ class _InsightsState extends State<Insights> {
                         style: type(12, color: secondary),
                       ),
                       trailing: Text(
-                        money(c.amount, code),
+                        c.displayAmount,
                         style: type(14, weight: w6),
                       ),
                     ),
-                ] else
+                ] else ...[
+                  if (charges.missing > 0)
+                    Text(
+                      '${charges.missing} por definir · Solo se suman los montos conocidos',
+                      style: type(13, color: secondary),
+                    ),
                   for (final b in list)
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(vertical: 3),
@@ -278,6 +299,7 @@ class _InsightsState extends State<Insights> {
                         style: type(14, weight: w6),
                       ),
                     ),
+                ],
               ],
             ),
           ),
