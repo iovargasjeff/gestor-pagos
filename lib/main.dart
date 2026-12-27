@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'design.dart';
 import 'home.dart';
+import 'bootstrap.dart';
 import 'store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    final store = await PaymentStore.open();
+    final store = await openPaymentStore();
     runApp(PaymentsApp(store: store));
   } catch (_) {
     runApp(

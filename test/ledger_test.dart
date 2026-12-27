@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestor_pagos/domain.dart';
+import 'package:gestor_pagos/bootstrap.dart';
 import 'package:gestor_pagos/store.dart';
+import 'package:gestor_pagos/report.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -42,7 +44,7 @@ void main() {
       );
       await old.close();
       Future<PaymentStore> open() =>
-          PaymentStore.open(factory: databaseFactoryFfi, path: path);
+          openPaymentStore(factory: databaseFactoryFfi, path: path);
       var db = await open();
       addTearDown(() async {
         await db.close();
@@ -75,9 +77,64 @@ void main() {
     },
   );
 
+  test('El controlador publica solo escrituras confirmadas', () async {
+    sqfliteFfiInit();
+    final db = await openPaymentStore(
+      factory: databaseFactoryFfi,
+      path: inMemoryDatabasePath,
+    );
+    addTearDown(db.close);
+    final seen = <(String, int)>[];
+    db.addListener(() => seen.add((db.currency, db.data.services.length)));
+    final start = DateTime(2027, 1);
+    Service once(int? amount) => Service(
+      name: 'Taller',
+      brand: 'personal',
+      category: 'Otros',
+      start: start,
+      currency: 'USD',
+      period: Period.once,
+      price: amount,
+    );
+    await expectLater(db.add(once(null)), throwsArgumentError);
+    expect(seen, isEmpty);
+    expect(db.currency, 'PEN');
+    await db.add(once(720));
+    expect(seen, [('USD', 1)]);
+    expect(db.data.month(start, db.currency).total, 720);
+  });
+
+  test('La proyección separa monedas, excepciones y montos pendientes', () {
+    final start = DateTime(2027, 1, 31);
+    Service item(int id, int? price, String code) => Service(
+      id: id,
+      name: 'Servicio $id',
+      brand: 'personal',
+      category: 'Otros',
+      start: start,
+      currency: code,
+      period: Period.monthly,
+      price: price,
+    );
+    final ledger = Ledger(
+      [item(1, 1200, 'PEN'), item(2, null, 'PEN'), item(3, 700, 'USD')],
+      {(2, keyDate(start)): (price: 600, paid: true)},
+    );
+    final report = PaymentReport(ledger, start, 'PEN');
+    expect(report.total, 1800);
+    expect(report.series[9].total, report.total);
+    expect(report.annual, 15000);
+    expect(report.average, 1250);
+    expect(report.forecast.missing, 11);
+    expect(report.prior, 0);
+    expect(report.grouped(byService: false).single.amount, 1800);
+    expect(report.grouped(byService: true).map((e) => e.amount), [1200, 600]);
+    expect(PaymentReport(ledger, start, 'USD').annual, 8400);
+  });
+
   test('El primer recibo no se traslada al siguiente mes', () async {
     sqfliteFfiInit();
-    final db = await PaymentStore.open(
+    final db = await openPaymentStore(
       factory: databaseFactoryFfi,
       path: inMemoryDatabasePath,
     );
@@ -131,7 +188,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('pagos_sql');
       final path = '${dir.path}/local.db';
       Future<PaymentStore> open() =>
-          PaymentStore.open(factory: databaseFactoryFfi, path: path);
+          openPaymentStore(factory: databaseFactoryFfi, path: path);
       var db = await open();
       addTearDown(() async {
         await db.close();

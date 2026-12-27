@@ -5,7 +5,7 @@ import 'domain.dart';
 import 'store.dart';
 import 'design.dart';
 
-typedef Bar = ({String title, String? brand, String category, int amount});
+import 'report.dart';
 
 const labels = ['Servicios', 'Categorías', 'Meses'];
 const accents = <String, (String, Color)>{
@@ -35,38 +35,12 @@ class Insights extends StatefulWidget {
 
 class _InsightsState extends State<Insights> {
   int segment = 0, selected = 9;
-  String get code => widget.store.currency;
-  List<Charge> at(int offset) =>
-      widget.store.data.month(monthOf(widget.month, offset), code);
-  late final charges = at(0);
-  late final series = List.generate(12, (i) => at(i - 9));
-  // La proyección conserva el coste real de las excepciones ya registradas.
-  late final forecast = List.generate(12, at).expand((x) => x).toList();
-  late final annual = forecast.total;
-  late final prior = List.generate(
-    12,
-    (i) => at(i - 12).total,
-  ).fold<int>(0, (a, b) => a + b);
-  late final average = (annual / 12).round();
-  late final total = charges.total;
-  String percent(int value) => '${(value * 100 / math.max(1, total)).round()}%';
-
-  List<Bar> grouped() {
-    final map = <Object, Bar>{};
-    for (final c in charges) {
-      if (c.amount == null) continue;
-      final s = c.service;
-      final category = s.brand == 'chatgpt' ? 'IA' : s.category;
-      final key = segment == 0 ? s.id : category;
-      map[key] = (
-        title: segment == 0 ? s.name : category,
-        brand: segment == 0 ? s.brand : null,
-        category: category,
-        amount: (map[key]?.amount ?? 0) + c.amount!,
-      );
-    }
-    return map.values.toList()..sort((a, b) => b.amount.compareTo(a.amount));
-  }
+  late final report = PaymentReport(
+    widget.store.data,
+    widget.month,
+    widget.store.currency,
+  );
+  String get code => report.code;
 
   Widget _chart(List<Bar> bars, int maximum, int tab) => LayoutBuilder(
     key: ValueKey(tab),
@@ -98,7 +72,7 @@ class _InsightsState extends State<Insights> {
                       segment: tab,
                       selected: selected == i,
                       value: tab == 1
-                          ? percent(b.amount)
+                          ? report.percent(b.amount)
                           : money(b.amount, code),
                       onTap: () => setState(() => selected = i),
                     ),
@@ -114,7 +88,12 @@ class _InsightsState extends State<Insights> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 760;
-    final list = grouped();
+    final series = report.series;
+    final charges = report.charges;
+    final average = report.average,
+        annual = report.annual,
+        prior = report.prior;
+    final forecast = report.forecast;
     final bars = segment == 2
         ? [
             for (int i = 0; i < 12; i++)
@@ -125,7 +104,7 @@ class _InsightsState extends State<Insights> {
                 amount: series[i].total,
               ),
           ]
-        : list;
+        : report.grouped(byService: segment == 0);
     final maxValue = bars.fold<int>(1, (n, b) => math.max(n, b.amount));
     final month = monthOf(widget.month, selected - 9);
     final label = segment == 2
@@ -133,7 +112,7 @@ class _InsightsState extends State<Insights> {
         : segment == 1
         ? 'Distribución'
         : 'Por servicio';
-    final diff = ((annual - prior) / 12).round();
+    final diff = report.difference;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -276,7 +255,7 @@ class _InsightsState extends State<Insights> {
                       '${charges.missing} por definir · Solo se suman los montos conocidos',
                       style: type(13, color: secondary),
                     ),
-                  for (final b in list)
+                  for (final b in bars)
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(vertical: 3),
                       leading: b.brand != null
@@ -295,7 +274,7 @@ class _InsightsState extends State<Insights> {
                           ? Text(b.category, style: type(12, color: secondary))
                           : null,
                       trailing: Text(
-                        '${segment == 1 ? "${percent(b.amount)}   " : ""}${money(b.amount, code)}',
+                        '${segment == 1 ? "${report.percent(b.amount)}   " : ""}${money(b.amount, code)}',
                         style: type(14, weight: w6),
                       ),
                     ),

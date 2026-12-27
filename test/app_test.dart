@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestor_pagos/main.dart';
 import 'package:gestor_pagos/domain.dart';
+import 'package:gestor_pagos/bootstrap.dart';
 import 'package:gestor_pagos/store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -80,7 +81,7 @@ void main() {
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
   setUp(() async {
-    db = await PaymentStore.open(
+    db = await openPaymentStore(
       factory: databaseFactoryFfiNoIsolate,
       path: inMemoryDatabasePath,
     );

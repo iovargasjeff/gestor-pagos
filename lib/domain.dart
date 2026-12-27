@@ -54,29 +54,6 @@ class Service {
   final DateTime start;
   final Status status;
   final bool sample;
-  Map<String, Object?> row() => {
-    'name': name,
-    'brand': brand,
-    'category': category,
-    'start': keyDate(start),
-    'price': price,
-    'currency': currency,
-    'period': period.name,
-    'status': status.name,
-    'sample': sample ? 1 : 0,
-  };
-  factory Service.read(Map<String, Object?> r) => Service(
-    id: r['id'] as int,
-    name: r['name'] as String,
-    brand: r['brand'] as String,
-    category: r['category'] as String,
-    start: DateTime.parse(r['start'] as String),
-    price: r['price'] as int?,
-    currency: r['currency'] as String,
-    period: Period.values.byName(r['period'] as String),
-    status: Status.values.byName(r['status'] as String),
-    sample: r['sample'] == 1,
-  );
   Iterable<DateTime> dates(DateTime month) sync* {
     final offset = monthDistance(start, month);
     if (offset < 0) return;
