@@ -184,6 +184,11 @@ void main() {
   screenTest('B · Grupo del 24 anclado a la fecha', (t) async {
     await load(t, scene: 'B0');
     expect(db.data.month(today, 'USD').grouped[24]!.total, 4698);
+    expect(find.text('3 pagos'), findsNothing);
+    for (final name in ['Spotify', 'Figma', 'Netflix']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    await capture(t, 'mismo-dia');
     await t.tap(find.text('24').first);
     await t.pumpAndSettle();
     expect(find.text('24 de diciembre'), findsOneWidget);
@@ -192,6 +197,78 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('24 de diciembre'), findsNothing);
     expect(pending(today), 5897);
+  });
+  screenTest('Menú de orden y detalle individual del mismo día', (t) async {
+    await load(t, scene: 'B0');
+    await t.tap(find.byTooltip('Ordenar'));
+    await t.pumpAndSettle();
+    await capture(t, 'orden');
+    await t.tap(find.text('Por importe'));
+    await t.pumpAndSettle();
+    expect(
+      t.getTopLeft(find.text('Netflix')).dy,
+      lessThan(t.getTopLeft(find.text('Spotify')).dy),
+    );
+    await t.tap(find.text('Netflix'));
+    await t.pumpAndSettle();
+    expect(find.text('Detalle del pago'), findsOneWidget);
+    await capture(t, 'detalle');
+    await t.tap(find.text('Editar importe de este pago'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '20,02');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(db.data.month(today, 'USD').grouped[24]!.total, 4901);
+  });
+  screenTest('Chat GPT, plan, selector mensual y fecha de cobro', (t) async {
+    await load(t, size: const Size(360, 780));
+    await t.tap(find.byTooltip('Añadir pago'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Streaming').first);
+    await t.pumpAndSettle();
+    await capture(t, 'streaming');
+    await t.tap(find.text('IA').first);
+    await t.pumpAndSettle();
+    await capture(t, 'ia');
+    await t.enterText(find.byType(TextField), 'chat gpt');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('service-chatgpt')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Plus'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('price')), '20');
+    await t.pumpAndSettle();
+    await capture(t, 'plan');
+    await t.tap(find.text('Próximo pago'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Mes siguiente').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('date-2027-01-12')));
+    await t.pumpAndSettle();
+    await capture(t, 'fecha');
+    await t.tap(find.text('Confirmar fecha'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('save')));
+    await t.pumpAndSettle();
+    expect(db.data.services.last.name, 'ChatGPT Plus');
+    expect(db.data.services.last.start, DateTime(2027, 1, 12));
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+  });
+  screenTest('Ajustes y estadísticas en un teléfono de 360 puntos', (t) async {
+    await load(t, size: const Size(360, 780), scene: 'C854');
+    await t.tap(find.byTooltip('Mis pagos'));
+    await t.pumpAndSettle();
+    await capture(t, 'ajustes');
+    await t.tap(find.text('Estadísticas'));
+    await t.pumpAndSettle();
+    await capture(t, 'estadisticas-movil');
+    for (final item in ['Categorías', 'Meses']) {
+      await t.tap(find.text(item));
+      await t.pumpAndSettle();
+      await capture(t, item == 'Meses' ? 'meses-movil' : 'categorias-movil');
+    }
   });
   screenTest('Alta personalizada sin red y pago de recibo', (t) async {
     await load(t, scene: null);

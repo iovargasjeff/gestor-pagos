@@ -1,3 +1,4 @@
+import 'controls.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'domain.dart';
@@ -9,6 +10,7 @@ typedef Bar = ({String title, String? brand, String category, int amount});
 const labels = ['Servicios', 'Categorías', 'Meses'];
 const accents = <String, (String, Color)>{
   'Streaming': ('reproducir', Color(0xff911b57)),
+  'IA': ('monitor', Color(0xff14877a)),
   'Software': ('monitor', Color(0xffe97c15)),
   'Música': ('ocio', Color(0xffcb0022)),
   'Juegos': ('ocio', Color(0xffcb0022)),
@@ -55,16 +57,60 @@ class _InsightsState extends State<Insights> {
     final map = <Object, Bar>{};
     for (final c in charges) {
       final s = c.service;
-      final key = segment == 0 ? s.id : s.category;
+      final category = s.brand == 'chatgpt' ? 'IA' : s.category;
+      final key = segment == 0 ? s.id : category;
       map[key] = (
-        title: segment == 0 ? s.name : s.category,
+        title: segment == 0 ? s.name : category,
         brand: segment == 0 ? s.brand : null,
-        category: s.category,
+        category: category,
         amount: (map[key]?.amount ?? 0) + c.amount,
       );
     }
     return map.values.toList()..sort((a, b) => b.amount.compareTo(a.amount));
   }
+
+  Widget _chart(List<Bar> bars, int maximum, int tab) => LayoutBuilder(
+    key: ValueKey(tab),
+    builder: (context, box) {
+      final months = tab == 2;
+      final base = months ? 44.0 : 68.0;
+      final visible = math.min(
+        bars.length,
+        math.max(1, (box.maxWidth / base).floor()),
+      );
+      final slot = (box.maxWidth / visible).clamp(base, months ? 49.0 : 88.0);
+      return _ChartScroll(
+        reverse: months,
+        overflowing: bars.length > visible,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final (i, b) in bars.indexed)
+                SizedBox(
+                  width: slot,
+                  child: Center(
+                    child: _BarColumn(
+                      bar: b,
+                      ratio: b.amount / maximum,
+                      position: i,
+                      segment: tab,
+                      selected: selected == i,
+                      value: tab == 1
+                          ? percent(b.amount)
+                          : money(b.amount, code),
+                      onTap: () => setState(() => selected = i),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -80,18 +126,26 @@ class _InsightsState extends State<Insights> {
                 amount: series[i].total,
               ),
           ]
-        : list.take(8).toList();
+        : list;
     final maxValue = bars.fold<int>(1, (n, b) => math.max(n, b.amount));
     final month = monthOf(widget.month, selected - 9);
     final label = segment == 2
         ? '${monthName(month)} ${month.year}'
         : segment == 1
         ? 'Distribución'
-        : 'Mayor importe';
+        : 'Por servicio';
     final diff = ((annual - prior) / 12).round();
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: !wide,
+        automaticallyImplyLeading: false,
+        centerTitle: !wide,
+        leading: wide
+            ? null
+            : IconButton(
+                tooltip: 'Volver',
+                onPressed: () => Navigator.pop(context),
+                icon: const Glyph('atras', color: secondary),
+              ),
         title: Text('Estadísticas', style: type(18, weight: w6)),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
@@ -111,27 +165,36 @@ class _InsightsState extends State<Insights> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 36),
               children: [
                 RollingAmount(money(average, code)),
+                const SizedBox(height: 6),
                 Text(
-                  'Promedio mensual · ${money(annual, code)} en 12 meses',
+                  'Promedio mensual',
                   textAlign: TextAlign.center,
-                  style: type(14, color: secondary),
+                  style: type(15, weight: w5, color: secondary),
                 ),
+                const SizedBox(height: 6),
                 Text(
-                  prior == 0
-                      ? 'Proyección desde ${monthName(widget.month).toLowerCase()} de ${widget.month.year}'
-                      : '${money(diff.abs(), code)} ${diff < 0 ? "menos" : "más"} al mes frente a los 12 anteriores',
+                  '${money(annual, code)} en 12 meses desde ${monthName(widget.month).toLowerCase()}',
                   textAlign: TextAlign.center,
                   style: type(13, color: secondary),
                 ),
-                const SizedBox(height: 22),
+                if (prior > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(
+                      '${money(diff.abs(), code)} ${diff < 0 ? "menos" : "más"} al mes frente a los 12 anteriores',
+                      textAlign: TextAlign.center,
+                      style: type(13, color: secondary),
+                    ),
+                  ),
+                const SizedBox(height: 26),
                 SizedBox(
-                  height: 214,
+                  height: 240,
                   child: ClipRect(
                     child: AnimatedSwitcher(
-                      duration: motion(context, 275),
+                      duration: motion(context, 290),
                       transitionBuilder: (child, a) => AnimatedBuilder(
                         animation: a,
                         builder: (_, _) => FractionalTranslation(
@@ -147,104 +210,17 @@ class _InsightsState extends State<Insights> {
                           ? const Center(
                               child: Text('Aún no hay pagos en este mes'),
                             )
-                          : Row(
-                              key: ValueKey(segment),
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                for (final (i, b) in bars.indexed)
-                                  Flexible(
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxWidth: segment == 2 ? 42 : 60,
-                                      ),
-                                      child: _BarColumn(
-                                        bar: b,
-                                        ratio: b.amount / maxValue,
-                                        position: i,
-                                        segment: segment,
-                                        selected: selected == i,
-                                        value: segment == 1
-                                            ? percent(b.amount)
-                                            : money(b.amount, code),
-                                        onTap: () =>
-                                            setState(() => selected = i),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
+                          : _chart(bars, maxValue, segment),
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: chip,
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: AnimatedAlign(
-                            alignment: Alignment(segment - 1.0, 0),
-                            duration: motion(context, 270),
-                            curve: Curves.easeOutCubic,
-                            child: FractionallySizedBox(
-                              widthFactor: 1 / 3,
-                              heightFactor: 1,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(25),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x08000000),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            for (final (i, title) in labels.indexed)
-                              Expanded(
-                                child: Semantics(
-                                  button: true,
-                                  selected: segment == i,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => setState(() => segment = i),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 9,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: FittedBox(
-                                        child: Text(
-                                          title,
-                                          style: type(
-                                            13,
-                                            weight: segment == i ? w6 : w5,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                const SizedBox(height: 30),
+                Segments(
+                  labels,
+                  segment,
+                  (value) => setState(() => segment = value),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 32),
                 Row(
                   children: [
                     Expanded(
@@ -258,7 +234,7 @@ class _InsightsState extends State<Insights> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 if (segment == 2) ...[
                   Text(
                     '${money(series[selected].total, code)} en total',
@@ -266,8 +242,8 @@ class _InsightsState extends State<Insights> {
                   ),
                   for (final c in series[selected])
                     ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Mark(c.service.brand),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 3),
+                      leading: Mark(c.service.brand, size: 36),
                       title: Text(c.service.name, style: type(15, weight: w5)),
                       subtitle: Text(
                         '${c.paid ? "Pagado" : "Vence"} el ${c.date.day}',
@@ -281,14 +257,19 @@ class _InsightsState extends State<Insights> {
                 ] else
                   for (final b in list)
                     ListTile(
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 3),
                       leading: b.brand != null
-                          ? Mark(b.brand!)
+                          ? Mark(b.brand!, size: 36)
                           : CircleAvatar(
-                              radius: 7,
+                              radius: 17,
                               backgroundColor: accent(b.category).$2,
+                              child: Glyph(
+                                accent(b.category).$1,
+                                size: 17,
+                                color: Colors.white,
+                              ),
                             ),
-                      title: Text(b.title, style: type(15, weight: w5)),
+                      title: Text(b.title, style: type(15.5, weight: w6)),
                       subtitle: segment == 0
                           ? Text(b.category, style: type(12, color: secondary))
                           : null,
@@ -304,6 +285,43 @@ class _InsightsState extends State<Insights> {
       ),
     );
   }
+}
+
+class _ChartScroll extends StatefulWidget {
+  final bool reverse, overflowing;
+  final Widget child;
+  const _ChartScroll({
+    required this.child,
+    required this.overflowing,
+    required this.reverse,
+  });
+  @override
+  State<_ChartScroll> createState() => _ChartScrollState();
+}
+
+class _ChartScrollState extends State<_ChartScroll> {
+  final scroll = ScrollController();
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawScrollbar(
+    controller: scroll,
+    thumbVisibility: widget.overflowing,
+    thumbColor: const Color(0xffd8d8de),
+    thickness: 3,
+    radius: const Radius.circular(8),
+    child: SingleChildScrollView(
+      controller: scroll,
+      scrollDirection: Axis.horizontal,
+      reverse: widget.reverse,
+      padding: EdgeInsets.only(bottom: widget.overflowing ? 14 : 0),
+      child: widget.child,
+    ),
+  );
 }
 
 class _BarColumn extends StatelessWidget {
@@ -329,10 +347,16 @@ class _BarColumn extends StatelessWidget {
     final (glyph, color) = accent(bar.category);
     return LayoutBuilder(
       builder: (_, box) {
-        final size = math.max(8.0, math.min(49.0, box.maxWidth - 4));
-        final extra = (189 - size) * ratio;
-        final delay = position * .04;
-        final brief = extra < 28;
+        final size = math.max(
+          8.0,
+          math.min(months ? 34.0 : 53.0, box.maxWidth - 12),
+        );
+        final extra =
+            ((value.length > 8 && !months ? 199 : 218) - size) * ratio;
+        final delay = math.min(position, 11) * .04;
+        final brief = extra < 34 || value.length > 8;
+        final showName =
+            extra > bar.title.length * 7.1 + (segment == 0 ? 60 : 32);
         return Semantics(
           label: '${bar.title} $value',
           button: months,
@@ -356,10 +380,10 @@ class _BarColumn extends StatelessWidget {
                     children: [
                       if (!months && brief)
                         SizedBox(
-                          height: 18,
+                          height: 23,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(value, style: type(12, weight: w5)),
+                            child: Text(value, style: type(12.5, weight: w6)),
                           ),
                         ),
                       Container(
@@ -374,7 +398,7 @@ class _BarColumn extends StatelessWidget {
                         child: Column(
                           children: [
                             SizedBox.square(dimension: size - 1, child: child),
-                            if (!months && height >= 22 && !brief)
+                            if (!months && height >= 28 && !brief)
                               Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -389,11 +413,11 @@ class _BarColumn extends StatelessWidget {
                                           fit: BoxFit.scaleDown,
                                           child: Text(
                                             value,
-                                            style: type(12, weight: w5),
+                                            style: type(12, weight: w6),
                                           ),
                                         ),
                                       ),
-                                      if (height > 55)
+                                      if (height > 58 && showName)
                                         Expanded(
                                           child: Padding(
                                             padding: const EdgeInsets.symmetric(
@@ -411,7 +435,9 @@ class _BarColumn extends StatelessWidget {
                                             ),
                                           ),
                                         ),
-                                      if (segment == 0 && height > 92)
+                                      if (segment == 0 &&
+                                          height > 92 &&
+                                          showName)
                                         Padding(
                                           padding: const EdgeInsets.only(
                                             bottom: 8,
@@ -441,7 +467,7 @@ class _BarColumn extends StatelessWidget {
                           : color,
                       child: months
                           ? Text(
-                              bar.title[0],
+                              bar.title.substring(0, 3),
                               style: type(
                                 13,
                                 color: future && !selected ? ink : Colors.white,
