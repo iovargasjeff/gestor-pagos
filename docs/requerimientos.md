@@ -11,6 +11,7 @@ Aplicación móvil en español para Android e iOS. Sirve para recordar y registr
 5. Consultar distribución por servicios, categorías y meses. Mantener accesibles las cantidades cuando el gráfico no admita etiquetas.
 6. Incorporar avisos locales y respaldo exportable antes de distribuir la aplicación. El acceso con cuenta y la sincronización quedan fuera del alcance actual.
 7. En Android, permitir que cada calendario de inicio cambie de mes con flechas y vuelva a la fecha actual sin abrir la aplicación. Actualizar el saldo y las marcas de esa hoja sin alterar la agenda de próximos pagos ni los avisos.
+8. Mantener pulsado un pago individual para soltarlo en otro día visible o sobre la tarjeta **Fecha**. Los días con varios pagos permiten elegir uno y editar su fecha desde el detalle. Conservar importe, estado y frecuencia de la serie. Ofrecer **Deshacer** y actualizar también los avisos y widgets.
 
 ## Criterios visuales y de datos
 

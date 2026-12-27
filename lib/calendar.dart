@@ -23,6 +23,8 @@ class PaperMonth extends StatelessWidget {
   final OpenDay open;
   final ValueChanged<Charge?> dragging;
   final ValueListenable<Object?>? dropZone;
+  final ValueNotifier<DateTime?>? hoverDay;
+  final void Function(Charge, DateTime)? move;
   const PaperMonth({
     super.key,
     required this.month,
@@ -35,6 +37,8 @@ class PaperMonth extends StatelessWidget {
     required this.open,
     required this.dragging,
     this.dropZone,
+    this.hoverDay,
+    this.move,
   });
   @override
   Widget build(BuildContext context) {
@@ -219,58 +223,89 @@ class PaperMonth extends StatelessWidget {
         ),
       ),
     );
-    if (outside) return number;
+    if (outside && move == null) return number;
     if (date == selectedDay) return const SizedBox.shrink();
     final logo = charges.isEmpty
         ? number
         : Center(child: DayMarks(charges, current));
     if (summary != null) return logo;
-    return Builder(
-      builder: (inner) {
-        void select() {
-          final b = inner.findRenderObject()! as RenderBox;
-          open(date, charges, b.localToGlobal(b.size.center(Offset.zero)));
-        }
+    final content = outside
+        ? number
+        : Builder(
+            builder: (inner) {
+              void select() {
+                final b = inner.findRenderObject()! as RenderBox;
+                open(
+                  date,
+                  charges,
+                  b.localToGlobal(b.size.center(Offset.zero)),
+                );
+              }
 
-        return Semantics(
-          button: true,
-          label:
-              '${date.day} de ${monthName(date)}, ${charges.length} pagos${current ? ", hoy" : ""}',
-          excludeSemantics: true,
-          onTap: select,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: select,
-            child: charges.length != 1
-                ? logo
-                : LongPressDraggable<Charge>(
-                    data: charges.first,
-                    delay: ms(320),
-                    maxSimultaneousDrags: 1,
-                    onDragStarted: () => dragging(charges.first),
-                    onDragEnd: (_) => dragging(null),
-                    feedback: ListenableBuilder(
-                      listenable:
-                          dropZone ?? const AlwaysStoppedAnimation(null),
-                      builder: (_, child) => Opacity(
-                        opacity: dropZone?.value == null ? 1 : 0,
-                        child: child,
-                      ),
-                      child: Transform.translate(
-                        offset: const Offset(0, -24),
-                        child: Mark(
-                          charges.first.service.brand,
-                          sticker: true,
-                          size: 40,
+              return Semantics(
+                button: true,
+                label:
+                    '${date.day} de ${monthName(date)}, ${charges.length} pagos${current ? ", hoy" : ""}',
+                excludeSemantics: true,
+                onTap: select,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: select,
+                  onLongPress: charges.length > 1 ? select : null,
+                  child: charges.length != 1
+                      ? logo
+                      : LongPressDraggable<Charge>(
+                          data: charges.first,
+                          delay: ms(320),
+                          dragAnchorStrategy: pointerDragAnchorStrategy,
+                          maxSimultaneousDrags: 1,
+                          onDragStarted: () => dragging(charges.first),
+                          onDragEnd: (_) => dragging(null),
+                          feedback: ListenableBuilder(
+                            listenable:
+                                dropZone ?? const AlwaysStoppedAnimation(null),
+                            builder: (_, child) => Opacity(
+                              opacity: dropZone?.value == null ? 1 : 0,
+                              child: child,
+                            ),
+                            child: Transform.translate(
+                              offset: const Offset(-20, -60),
+                              child: Mark(
+                                charges.first.service.brand,
+                                sticker: true,
+                                size: 40,
+                              ),
+                            ),
+                          ),
+                          childWhenDragging: number,
+                          child: logo,
                         ),
-                      ),
-                    ),
-                    childWhenDragging: number,
-                    child: logo,
-                  ),
-          ),
-        );
+                ),
+              );
+            },
+          );
+    if (move == null || date.year < 1900 || date.year > 2200) return content;
+    return DragTarget<Charge>(
+      key: ValueKey('calendar-day-${keyDate(date)}'),
+      onWillAcceptWithDetails: (details) {
+        if (details.data.date == date) return false;
+        hoverDay?.value = date;
+        return true;
       },
+      onLeave: (_) {
+        if (hoverDay?.value == date) hoverDay?.value = null;
+      },
+      onAcceptWithDetails: (details) => move!(details.data, date),
+      builder: (_, candidates, _) => DecoratedBox(
+        decoration: candidates.isEmpty
+            ? const BoxDecoration()
+            : BoxDecoration(
+                color: chip,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: ink, width: 1.5),
+              ),
+        child: content,
+      ),
     );
   }
 }

@@ -122,13 +122,12 @@ class Charge {
   final bool paid;
   const Charge(
     this.service,
-    DateTime date,
+    this.date,
     this.amount,
     this.paid, {
     this.variable = false,
     DateTime? scheduled,
-  }) : date = date,
-       scheduled = scheduled ?? date;
+  }) : scheduled = scheduled ?? date;
   String get displayAmount =>
       amount == null ? 'Por definir' : money(amount!, service.currency);
   ChargeKey get key => (service.id, keyDate(scheduled));

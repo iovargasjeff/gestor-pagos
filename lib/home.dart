@@ -41,6 +41,7 @@ class _HomeState extends State<Home>
   late bool welcome = store.data.services.isEmpty;
   Charge? dragged;
   final dropZone = ValueNotifier<Change?>(null);
+  final hoverDay = ValueNotifier<DateTime?>(null);
   Timer? midnight;
   CalendarTarget? _pendingCalendar;
   bool _dayPanel = false;
@@ -141,7 +142,7 @@ class _HomeState extends State<Home>
     );
     _dayPanel = false;
     if (!mounted) return;
-    if (picked is Charge) await updateCharge(context, store, picked);
+    if (picked is Charge) await edit(picked);
     if (picked is DateTime) await add(picked);
   }
 
@@ -179,6 +180,7 @@ class _HomeState extends State<Home>
     WidgetsBinding.instance.removeObserver(this);
     turn.dispose();
     dropZone.dispose();
+    hoverDay.dispose();
     sheet?.dispose();
     super.dispose();
   }
@@ -248,6 +250,20 @@ class _HomeState extends State<Home>
     );
   }
 
+  Future<void> edit(Charge item, {Change? action, DateTime? destination}) =>
+      updateCharge(
+        context,
+        store,
+        item,
+        action: action,
+        destination: destination,
+        onMoved: (date) {
+          if (mounted && !busy && month != monthOf(date)) {
+            setState(() => month = summary = monthOf(date));
+          }
+        },
+      );
+
   Future<void> open(DateTime date, List<Charge> list, Offset pos) async {
     if (busy) return;
     if (list.isEmpty) {
@@ -263,7 +279,7 @@ class _HomeState extends State<Home>
       if (mounted) setState(() => selectedDay = null);
     }
     if (mounted && selected != null) {
-      await updateCharge(context, store, selected);
+      await edit(selected);
     }
   }
 
@@ -545,9 +561,13 @@ class _HomeState extends State<Home>
                 navigate: navigate,
                 open: open,
                 dropZone: dropZone,
+                hoverDay: hoverDay,
+                move: (c, date) =>
+                    edit(c, action: Change.date, destination: date),
                 dragging: (c) {
                   if (mounted) {
                     dropZone.value = null;
+                    hoverDay.value = null;
                     setState(() => dragged = c);
                   }
                 },
@@ -809,8 +829,8 @@ class _HomeState extends State<Home>
                               child: Targets(
                                 item,
                                 dropZone,
-                                (change) =>
-                                    updateCharge(context, store, item, change),
+                                hoverDay,
+                                (change) => edit(item, action: change),
                               ),
                             ),
                           ),

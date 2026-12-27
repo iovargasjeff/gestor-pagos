@@ -10,7 +10,13 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
-## Android 0.2.4
+## Cambiar un vencimiento en la versión 0.2.5
+
+- Mantén pulsado un icono individual y suéltalo sobre el nuevo día. El calendario resalta el destino. Puedes soltarlo en un día que ya tenga pagos.
+- Para elegir otro mes o año, arrastra el icono a **Fecha** y pulsa **Confirmar fecha** en el selector. También puedes tocar un pago y elegir **Editar fecha**.
+- Si hay varios pagos el mismo día, abre el grupo y selecciona uno. Se conserva el importe, el estado de pago y la programación de los demás vencimientos. **Deshacer** revierte el último movimiento.
+
+## Android
 
 En **Ajustes → Avisos de vencimiento**, elige de 0 a 30 días de anticipación y una hora local. Activa el interruptor y pulsa **Guardar**. Los avisos agrupan pagos pendientes de ambas monedas, incluso si aún no tienen importe. La prueba se programa por separado. Android puede retrasar la entrega si el permiso de alarmas exactas está desactivado. Al forzar la detención de la app hay que volver a abrirla.
 
@@ -53,7 +59,7 @@ Los recibos sin monto aparecen como **Por definir**. Se cuentan aparte hasta que
 4. Cada vencimiento tiene su propia fila. Tócala para modificar el importe o registrar el pago. Si coinciden varios en un día, toca el grupo en el calendario para desglosarlo. Mantén pulsado un icono individual del calendario para arrastrarlo a Pausar, Cancelar o Eliminar.
 5. Abre **Estadísticas** desde el engranaje o el botón de barras en pantalla ancha. Toca un mes en el gráfico para consultar su detalle.
 
-Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobrando hasta que gestiones la baja con él. La versión de prueba todavía carece de avisos, exportación y restauración. Si desinstalas la app puedes perder tus datos.
+Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobrando hasta que gestiones la baja con él. Si desinstalas la app puedes perder tus datos.
 
 ## Desarrollo
 
