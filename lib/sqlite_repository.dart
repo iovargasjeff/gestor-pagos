@@ -32,9 +32,16 @@ class SqlitePaymentRepository implements PaymentRepository {
       due TEXT NOT NULL, destination TEXT NOT NULL, PRIMARY KEY(service,due))''',
   );
 
+  static Future<void> _monthlyDays(Database db) =>
+      db.execute('''CREATE TABLE monthly_days(
+      service INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+      since TEXT NOT NULL, day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 31),
+      PRIMARY KEY(service,since))''');
+
   static Future<void> _upgrade(Database db, int old, int version) async {
     if (old < 2) await _migrateAmounts(db);
     if (old < 3) await _moves(db);
+    if (old < 4) await _monthlyDays(db);
   }
 
   static Future<void> _migrateAmounts(Database db) async {
@@ -67,12 +74,13 @@ class SqlitePaymentRepository implements PaymentRepository {
     final db = await engine.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onUpgrade: _upgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, version) async {
           await _tables(db);
           await _moves(db);
+          await _monthlyDays(db);
           await db.execute(
             'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
           );
@@ -108,13 +116,17 @@ class SqlitePaymentRepository implements PaymentRepository {
           r['destination'] as String,
         ),
     };
+    final monthlyDays = <int, List<MonthlyDay>>{};
+    for (final row in await tx.query('monthly_days', orderBy: 'since')) {
+      (monthlyDays[row['service'] as int] ??= []).add(_monthlyDay(row));
+    }
     final settings = await tx.query(
       'settings',
       where: 'key=?',
       whereArgs: ['currency'],
     );
     return (
-      data: Ledger(services, payments, rates, moves),
+      data: Ledger(services, payments, rates, moves, monthlyDays),
       currency: settings.isEmpty ? 'PEN' : settings.single['value'] as String,
     );
   });
@@ -149,21 +161,136 @@ class SqlitePaymentRepository implements PaymentRepository {
       });
 
   @override
-  Future<void> reschedule(Charge c, DateTime date) async {
-    final (id, due) = c.key;
-    if (date == c.scheduled) {
-      await _db.delete(
+  Future<void> reschedule(Charge c, DateTime date) =>
+      _db.transaction((tx) async {
+        final rules = await _rules(tx, c.service.id);
+        final planned = monthlyDate(c.scheduled, rules);
+        await _setMove(tx, c.key, date == planned ? null : date);
+      });
+
+  @override
+  Future<MonthlyDateEdit?> rescheduleMonthly(Charge c, DateTime date) =>
+      _db.transaction((tx) async {
+        final (id, since) = c.key;
+        final rules = await _rules(tx, id);
+        final previousMove = await _readMove(tx, c.key);
+        if (previousMove == null && date == monthlyDate(c.scheduled, rules)) {
+          return null;
+        }
+
+        // Conservar la fecha de otros recibos ya pagados, aunque coincida
+        // con su vencimiento original.
+        final preservedDates = <String, DateTime>{};
+        final paid = await tx.rawQuery(
+          '''SELECT p.due FROM payments p
+          LEFT JOIN moves m ON m.service=p.service AND m.due=p.due
+          WHERE p.service=? AND p.due>? AND p.paid=1 AND m.due IS NULL''',
+          [id, since],
+        );
+        for (final row in paid) {
+          final due = row['due'] as String;
+          final scheduled = DateTime.parse(due);
+          final oldDate = monthlyDate(scheduled, rules);
+          final newDate = monthlyDate(scheduled, [
+            (from: c.scheduled, day: date.day),
+          ]);
+          if (oldDate != newDate) {
+            await _setMove(tx, (id, due), oldDate);
+            preservedDates[due] = oldDate;
+          }
+        }
+        await _replaceRules(tx, c.key, [(from: c.scheduled, day: date.day)]);
+        await _setMove(tx, c.key, null);
+        return (
+          key: c.key,
+          day: date.day,
+          previousRules: rules
+              .where((rule) => !rule.from.isBefore(c.scheduled))
+              .toList(),
+          previousMove: previousMove,
+          preservedDates: preservedDates,
+        );
+      });
+
+  @override
+  Future<bool> undoMonthlyDate(MonthlyDateEdit edit) => _db.transaction((
+    tx,
+  ) async {
+    final (id, since) = edit.key;
+    final from = DateTime.parse(since);
+    final rules = await _rules(tx, id);
+    final affected = rules.where((rule) => !rule.from.isBefore(from)).toList();
+    if (affected.length != 1 ||
+        affected.single != (from: from, day: edit.day) ||
+        await _readMove(tx, edit.key) != null) {
+      return false;
+    }
+    for (final entry in edit.preservedDates.entries) {
+      if (await _readMove(tx, (id, entry.key)) != entry.value) return false;
+    }
+    await _replaceRules(tx, edit.key, edit.previousRules);
+    await _setMove(tx, edit.key, edit.previousMove);
+    for (final due in edit.preservedDates.keys) {
+      await _setMove(tx, (id, due), null);
+    }
+    return true;
+  });
+
+  Future<List<MonthlyDay>> _rules(Transaction tx, int id) async =>
+      (await tx.query(
+        'monthly_days',
+        where: 'service=?',
+        whereArgs: [id],
+        orderBy: 'since',
+      )).map(_monthlyDay).toList();
+
+  Future<void> _replaceRules(
+    Transaction tx,
+    ChargeKey key,
+    List<MonthlyDay> rules,
+  ) async {
+    final (id, since) = key;
+    await tx.delete(
+      'monthly_days',
+      where: 'service=? AND since>=?',
+      whereArgs: [id, since],
+    );
+    for (final rule in rules) {
+      await tx.insert('monthly_days', {
+        'service': id,
+        'since': keyDate(rule.from),
+        'day': rule.day,
+      });
+    }
+  }
+
+  Future<DateTime?> _readMove(Transaction tx, ChargeKey key) async {
+    final rows = await tx.query(
+      'moves',
+      columns: ['destination'],
+      where: 'service=? AND due=?',
+      whereArgs: [key.$1, key.$2],
+    );
+    return rows.isEmpty
+        ? null
+        : DateTime.parse(rows.single['destination'] as String);
+  }
+
+  Future<void> _setMove(Transaction tx, ChargeKey key, DateTime? date) async {
+    final (id, due) = key;
+    if (date == null) {
+      await tx.delete(
         'moves',
         where: 'service=? AND due=?',
         whereArgs: [id, due],
       );
-    } else {
-      await _db.insert('moves', {
-        'service': id,
-        'due': due,
-        'destination': keyDate(date),
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      return;
     }
+    await tx.insert('moves', {
+      'service': id,
+      'due': due,
+      'destination': keyDate(date),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   @override
@@ -265,12 +392,24 @@ class SqlitePaymentRepository implements PaymentRepository {
         });
       }
     }
+    for (final entry in snapshot.data.monthlyDays.entries) {
+      for (final rule in entry.value) {
+        await tx.insert('monthly_days', {
+          'service': entry.key,
+          'since': keyDate(rule.from),
+          'day': rule.day,
+        });
+      }
+    }
     await _select(tx, snapshot.currency);
   });
 
   @override
   Future<void> close() => _db.close();
 }
+
+MonthlyDay _monthlyDay(Map<String, Object?> row) =>
+    (from: DateTime.parse(row['since'] as String), day: row['day'] as int);
 
 extension _Rows on Service {
   Map<String, Object?> row() => {

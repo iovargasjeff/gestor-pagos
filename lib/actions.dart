@@ -62,8 +62,10 @@ Future<void> updateCharge(
           OptionRow(
             'Editar fecha',
             leading: const Glyph('calendario'),
-            caption: c.scheduled != c.date
-                ? 'Fecha original · ${DateFormat.yMMMd("es").format(c.scheduled)}'
+            caption: c.canChangeMonthlyDay
+                ? 'Este mes y los siguientes'
+                : c.planned != c.date
+                ? 'Fecha habitual · ${DateFormat.yMMMd("es").format(c.planned)}'
                 : s.period == Period.once
                 ? null
                 : 'Solo cambia este vencimiento',
@@ -125,37 +127,40 @@ Future<void> updateCharge(
         notice = c.paid ? 'Pago pendiente' : 'Pago registrado';
         undo = () => store.record(c, paid: c.paid);
       case Change.date:
-        final date =
-            destination ??
-            await pickDate(
-              context,
-              initialDate: c.date,
-              firstDate: DateTime(1900),
-              lastDate: DateTime(2200, 12, 31),
-              helpText: 'Editar fecha',
-            );
-        if (date == null || date == c.date || !context.mounted) return;
-        await store.reschedule(c, date);
+        final selection = destination == null
+            ? await pickPaymentDate(context, c)
+            : (
+                date: destination,
+                monthly: c.canChangeMonthlyDayOn(destination),
+              );
+        if (selection == null || !context.mounted) return;
+        final (:date, :monthly) = selection;
+        if (monthly) {
+          final edit = await store.rescheduleMonthly(c, date);
+          if (edit == null) return;
+          notice =
+              '${s.name} · Día ${date.day} a partir de ${DateFormat.yMMMM("es").format(date)}';
+          undo = () => _undoDate(
+            context,
+            c.date,
+            onMoved,
+            () => store.undoMonthlyDate(edit),
+          );
+        } else {
+          if (date == c.date) return;
+          await store.reschedule(c, date);
+          notice = '${s.name} · ${DateFormat.yMMMd("es").format(date)}';
+          undo = () => _undoDate(context, c.date, onMoved, () async {
+            if (store.data.dateOf(c) != date ||
+                !store.data.services.any((service) => service.id == s.id)) {
+              return false;
+            }
+            await store.reschedule(c, c.date);
+            return true;
+          });
+        }
         if (!context.mounted) return;
         onMoved(date);
-        notice = '${s.name} · ${DateFormat.yMMMd("es").format(date)}';
-        undo = () async {
-          // Un aviso anterior no debe revertir un segundo cambio de fecha.
-          if ((store.data.moves[c.key] ?? c.scheduled) != date ||
-              !store.data.services.any((service) => service.id == s.id)) {
-            return;
-          }
-          try {
-            await store.reschedule(c, c.date);
-            if (context.mounted) onMoved(c.date);
-          } catch (_) {
-            if (context.mounted) {
-              messenger.showSnackBar(
-                const SnackBar(content: Text('No se pudo deshacer el cambio.')),
-              );
-            }
-          }
-        };
       case Change.price:
         final amount = await panel<int>(context, (_) => _Price(c.amount));
         if (amount == null) return;
@@ -235,6 +240,23 @@ Future<void> updateCharge(
               ),
       ),
     );
+  }
+}
+
+Future<void> _undoDate(
+  BuildContext context,
+  DateTime previous,
+  ValueChanged<DateTime> onMoved,
+  Future<bool> Function() undo,
+) async {
+  try {
+    if (await undo() && context.mounted) onMoved(previous);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo deshacer el cambio.')),
+      );
+    }
   }
 }
 
@@ -356,6 +378,8 @@ class Targets extends StatelessWidget {
                   Change.pause => 'Se conservan los pagos anteriores',
                   Change.delete => 'Se pedirá confirmación',
                   Change.date => 'Elige otro día, mes o año',
+                  _ when day != null && item.canChangeMonthlyDayOn(day) =>
+                    'Este mes y los siguientes',
                   _ when day != null && item.service.period != Period.once =>
                     'Solo cambia este vencimiento',
                   _ => ' ',
