@@ -85,12 +85,10 @@ class PaperMonth extends StatelessWidget {
                           child: IconButton(
                             tooltip: d < 0 ? 'Mes anterior' : 'Mes siguiente',
                             onPressed: () => navigate(d),
-                            icon: Icon(
-                              d < 0
-                                  ? Icons.arrow_back_ios_new_rounded
-                                  : Icons.arrow_forward_ios_rounded,
-                              size: 15,
-                              color: Colors.grey.shade600,
+                            icon: Glyph(
+                              d < 0 ? 'atras' : 'siguiente',
+                              size: 20,
+                              color: secondary,
                             ),
                           ),
                         ),

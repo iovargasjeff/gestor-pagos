@@ -1,7 +1,7 @@
 name: gestor_pagos
 description: Calendario local de suscripciones, servicios y pagos.
 publish_to: 'none'
-version: 0.1.0
+version: 0.1.0+1
 
 environment:
   sdk: ^3.9.2
@@ -27,6 +27,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brands/
+    - assets/controls/
   fonts:
     - family: Inter
       fonts:

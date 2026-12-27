@@ -48,6 +48,21 @@ Duration ms(int n) => Duration(milliseconds: n);
 Duration motion(BuildContext context, int n) =>
     ms(MediaQuery.disableAnimationsOf(context) ? 0 : n);
 
+class Glyph extends StatelessWidget {
+  final String name;
+  final double size;
+  final Color color;
+  const Glyph(this.name, {super.key, this.size = 21, this.color = ink});
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+    'assets/controls/$name.svg',
+    width: size,
+    height: size,
+    theme: SvgTheme(currentColor: color),
+    excludeFromSemantics: true,
+  );
+}
+
 class Brand {
   final String key, name, category;
   final int bg;

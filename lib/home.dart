@@ -268,7 +268,7 @@ class _HomeState extends State<Home>
         IconButton(
           tooltip: 'Mis pagos',
           onPressed: settings,
-          icon: const Icon(Icons.tune_rounded, size: 21, color: secondary),
+          icon: const Glyph('ajustes', color: secondary),
         ),
       Expanded(
         child: Text(
@@ -545,23 +545,22 @@ class _HomeState extends State<Home>
                                             IconButton.outlined(
                                               onPressed: settings,
                                               tooltip: 'Mis pagos',
-                                              icon: const Icon(
-                                                Icons.settings_outlined,
-                                              ),
+                                              icon: const Glyph('ajustes'),
                                             ),
                                             const SizedBox(height: 10),
                                             IconButton.outlined(
                                               onPressed: insights,
                                               tooltip: 'Estadísticas',
-                                              icon: const Icon(
-                                                Icons.bar_chart_rounded,
-                                              ),
+                                              icon: const Glyph('estadisticas'),
                                             ),
                                             const SizedBox(height: 10),
                                             IconButton.filled(
                                               onPressed: add,
                                               tooltip: 'Añadir pago',
-                                              icon: const Icon(Icons.add),
+                                              icon: const Glyph(
+                                                'agregar',
+                                                color: Colors.white,
+                                              ),
                                             ),
                                           ],
                                         ),

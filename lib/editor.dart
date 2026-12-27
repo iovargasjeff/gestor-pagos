@@ -134,12 +134,7 @@ class _EditorState extends State<_Editor> {
                   left: 10,
                   child: IconButton(
                     tooltip: chosen == null ? 'Cerrar' : 'Volver',
-                    icon: Icon(
-                      chosen == null
-                          ? Icons.close_rounded
-                          : Icons.arrow_back_ios_new_rounded,
-                      size: 21,
-                    ),
+                    icon: Glyph(chosen == null ? 'cerrar' : 'atras'),
                     onPressed: saving
                         ? null
                         : () {
@@ -292,7 +287,11 @@ class _EditorState extends State<_Editor> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: 'Buscar o escribir un nombre',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Glyph('buscar', color: secondary),
+              ),
               filled: true,
               fillColor: chip,
               border: OutlineInputBorder(
