@@ -11,6 +11,8 @@ import 'agenda.dart';
 import 'calendar.dart';
 import 'design.dart';
 import 'domain.dart';
+import 'device.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'editor.dart';
 import 'group.dart';
 import 'insights.dart';
@@ -40,12 +42,107 @@ class _HomeState extends State<Home>
   Charge? dragged;
   final dropZone = ValueNotifier<Change?>(null);
   Timer? midnight;
+  CalendarTarget? _pendingCalendar;
+  bool _dayPanel = false;
+  bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   @override
   void initState() {
     super.initState();
     turn = AnimationController(vsync: this, duration: ms(783));
     WidgetsBinding.instance.addObserver(this);
+    if (_android) {
+      device.setMethodCallHandler((call) async {
+        if (call.method == 'calendarReady') await _readCalendar();
+      });
+      unawaited(_readCalendar());
+    }
     schedule();
+  }
+
+  Future<void> _readCalendar() async {
+    try {
+      final target = calendarTarget(
+        await device.invokeMethod<int>('calendarTarget'),
+      );
+      if (!mounted || target == null) return;
+      _pendingCalendar = target;
+      if (_dayPanel) Navigator.of(context).pop();
+      await WidgetsBinding.instance.endOfFrame;
+      _applyCalendar();
+    } on MissingPluginException {
+      // No Android widget host in a Flutter-only test.
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Leave an active editor intact. Apply the last tap when it closes.
+    if (ModalRoute.isCurrentOf(context) == true && _pendingCalendar != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _applyCalendar());
+    }
+  }
+
+  void _applyCalendar() {
+    final target = _pendingCalendar;
+    if (!mounted ||
+        target == null ||
+        busy ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _pendingCalendar = null;
+    setState(() {
+      welcome = false;
+      selectedDay = null;
+      month = summary = monthOf(target.date);
+    });
+    if (target.showDay) unawaited(_widgetDay(target.date));
+  }
+
+  Future<void> _widgetDay(DateTime day) async {
+    final items = store.data
+        .month(monthOf(day), store.currency)
+        .where((c) => c.date == day);
+    _dayPanel = true;
+    final picked = await panel<Object>(
+      context,
+      (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetTitle(
+            '${day.day} de ${monthName(day).toLowerCase()} de ${day.year}',
+          ),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Sin pagos para este día',
+                textAlign: TextAlign.center,
+                style: type(15, color: secondary),
+              ),
+            )
+          else
+            CardRows([
+              for (final c in items)
+                OptionRow(
+                  c.service.name,
+                  leading: Mark(c.service.brand, size: 34),
+                  caption: c.paid ? 'Pagado' : 'Pendiente',
+                  trailing: Text(c.displayAmount, style: type(15, weight: w6)),
+                  onTap: () => Navigator.pop(ctx, c),
+                ),
+            ]),
+          const SizedBox(height: 14),
+          Capsule('Añadir pago', () => Navigator.pop(ctx, day), dark: true),
+        ],
+      ),
+    );
+    _dayPanel = false;
+    if (!mounted) return;
+    if (picked is Charge) await updateCharge(context, store, picked);
+    if (picked is DateTime) await add(picked);
   }
 
   void schedule() {
@@ -78,6 +175,7 @@ class _HomeState extends State<Home>
   @override
   void dispose() {
     midnight?.cancel();
+    if (_android) device.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     turn.dispose();
     dropZone.dispose();
@@ -128,6 +226,7 @@ class _HomeState extends State<Home>
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           previous?.dispose();
+          _applyCalendar();
         });
       }
     }

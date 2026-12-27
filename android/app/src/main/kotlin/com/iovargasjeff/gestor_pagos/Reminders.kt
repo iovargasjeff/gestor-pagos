@@ -93,6 +93,15 @@ class ReminderReceiver:BroadcastReceiver(){
   MethodChannel(engine.dartExecutor.binaryMessenger,CHANNEL).setMethodCallHandler {call,r->
    when(call.method){
     "widgetPlan"->r.success(widgetPlan(c, widgetId))
+    "turnFrame" -> {
+     try {
+      r.success(widgetId != null && turnFrame(c, widgetId,
+       call.argument<Int>("month")!!, call.argument<ByteArray>("pixels")!!))
+     } catch (_: RuntimeException) {
+      // Some launchers decline partial updates. Still publish the final view.
+      r.success(false)
+     }
+    }
     "days"->r.success(c.options().getInt("days",1))
     "deliver","failed"->{
      try{

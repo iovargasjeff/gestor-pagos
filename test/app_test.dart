@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestor_pagos/main.dart';
+import 'package:gestor_pagos/device.dart';
 import 'package:gestor_pagos/home_cards.dart';
 import 'package:gestor_pagos/domain.dart';
 import 'package:gestor_pagos/bootstrap.dart';
@@ -112,6 +113,71 @@ void main() {
     );
     if (settle) await t.pumpAndSettle();
   }
+
+  test(
+    'El widget distingue meses y días válidos en los límites del calendario',
+    () {
+      expect(calendarTarget(20270100), (
+        date: DateTime(2027, 1),
+        showDay: false,
+      ));
+      expect(calendarTarget(20280229), (
+        date: DateTime(2028, 2, 29),
+        showDay: true,
+      ));
+      for (final invalid in [
+        null,
+        18991231,
+        22010101,
+        20270229,
+        20270000,
+        20271301,
+        20270431,
+      ]) {
+        expect(calendarTarget(invalid), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'El widget abre enero, cambia de día en caliente y consume el destino una vez',
+    (t) async {
+      final messenger = t.binding.defaultBinaryMessenger;
+      int? pendingTarget = 20270100;
+      messenger.setMockMethodCallHandler(device, (call) async {
+        if (call.method != 'calendarTarget') return null;
+        final current = pendingTarget;
+        pendingTarget = null;
+        return current;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(device, null));
+      await load(t);
+      expect(find.text('Enero 2027', findRichText: true), findsOneWidget);
+      Future<void> notify(int? next) async {
+        pendingTarget = next;
+        final delivered = messenger.handlePlatformMessage(
+          device.name,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('calendarReady'),
+          ),
+          (_) {},
+        );
+        await t.pumpAndSettle();
+        await delivered;
+      }
+
+      await notify(20280229);
+      expect(find.text('29 de febrero de 2028'), findsOneWidget);
+      await notify(20270112);
+      expect(find.text('12 de enero de 2027'), findsOneWidget);
+      expect(find.text('29 de febrero de 2028'), findsNothing);
+      await t.tap(find.byTooltip('Cerrar'));
+      await t.pumpAndSettle();
+      await notify(null);
+      expect(find.text('12 de enero de 2027'), findsNothing);
+      expect(find.text('Enero 2027', findRichText: true), findsOneWidget);
+    },
+  );
 
   Future<void> capture(WidgetTester t, String name) async {
     if (!const bool.fromEnvironment('CAPTURE') && !name.startsWith('frames/')) {

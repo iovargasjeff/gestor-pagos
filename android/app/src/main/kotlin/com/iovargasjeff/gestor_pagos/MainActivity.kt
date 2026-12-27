@@ -11,6 +11,24 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 
 class MainActivity : FlutterActivity() {
+ private lateinit var deviceChannel: MethodChannel
+
+ override fun onNewIntent(intent: Intent) {
+  super.onNewIntent(intent)
+  setIntent(intent)
+  if (intent.action == OPEN_CALENDAR && ::deviceChannel.isInitialized) {
+   deviceChannel.invokeMethod("calendarReady", null)
+  }
+ }
+
+ private fun takeCalendarTarget(): Int? {
+  if (intent.action != OPEN_CALENDAR ||
+      intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+  val target = intent.getIntExtra("calendarTarget", -1)
+  intent.removeExtra("calendarTarget")
+  return target.takeIf { it in 19000100..22001231 }
+ }
+
  private var pending: MethodChannel.Result? = null
  private var contents: String? = null
  override fun configureFlutterEngine(engine:FlutterEngine){
@@ -18,9 +36,11 @@ class MainActivity : FlutterActivity() {
   val ctx=applicationContext
   val prefs=ctx.options()
   initChannel(ctx)
-  MethodChannel(engine.dartExecutor.binaryMessenger,CHANNEL).setMethodCallHandler { call,r ->
+  deviceChannel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
+  deviceChannel.setMethodCallHandler { call,r ->
    try{
     when(call.method){
+     "calendarTarget" -> r.success(takeCalendarTarget())
      "widgetPlan"->r.success(widgetPlan(ctx))
      "update"->{render(ctx,call.arguments as Map<*,*>);schedule(ctx);r.success(null)}
      "config"->r.success(mapOf("enabled" to prefs.getBoolean("enabled",false),"days" to prefs.getInt("days",1),"minute" to prefs.getInt("minute",540),"allowed" to allowed(ctx),"exact" to exact(ctx)))

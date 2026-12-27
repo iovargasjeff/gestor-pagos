@@ -63,6 +63,17 @@
                     android:background="@drawable/month_touch"
                     android:contentDescription="Mes siguiente" />
             </LinearLayout>
+            <!-- The painted grid starts at 10 + 81 and spans six 38-point weeks. -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="24" />
+            <LinearLayout
+                android:id="@+id/weeks"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="228"
+                android:orientation="vertical" />
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

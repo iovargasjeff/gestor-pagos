@@ -4,6 +4,19 @@ import 'home_cards.dart';
 import 'store.dart';
 
 const device = MethodChannel('pagos/device');
+// Android uses YYYYMM00 for a month and YYYYMMDD for a cell.
+typedef CalendarTarget = ({DateTime date, bool showDay});
+
+CalendarTarget? calendarTarget(int? value) {
+  if (value == null || value < 19000100 || value > 22001231) return null;
+  final year = value ~/ 10000;
+  final month = value ~/ 100 % 100;
+  final day = value % 100;
+  final date = DateTime(year, month, day == 0 ? 1 : day);
+  if (date.year != year || date.month != month) return null;
+  return (date: date, showDay: day != 0);
+}
+
 const _months = [
   'ene',
   'feb',
@@ -71,15 +84,36 @@ Future<void> publish(PaymentStore store, {bool background = false}) async {
     final plan = await device.invokeMapMethod<String, dynamic>('widgetPlan');
     if (plan != null) {
       try {
-        result.addAll(
-          await renderCards(
-            store.data,
-            store.currency,
-            dateOnly(DateTime.now()),
-            months: (plan['months'] as List).cast<int>(),
-            includeAgenda: plan['agenda'] as bool,
-          ),
+        final months = (plan['months'] as List).cast<int>();
+        final previous = plan['turnFrom'] as int?;
+        final cards = await renderCards(
+          store.data,
+          store.currency,
+          dateOnly(DateTime.now()),
+          months: {...months, ?previous},
+          includeAgenda: plan['agenda'] as bool,
         );
+        if (previous != null && months.length == 1) {
+          final old = cards.remove('calendar:$previous');
+          final target = months.single;
+          final next = cards['calendar:$target'];
+          if (old != null && next != null) {
+            try {
+              await animateWidgetPage(old, next, target < previous, (
+                pixels,
+              ) async {
+                return await device.invokeMethod<bool>('turnFrame', {
+                      'month': target,
+                      'pixels': pixels,
+                    }) ??
+                    false;
+              });
+            } catch (_) {
+              // An interrupted transition must not suppress the final page.
+            }
+          }
+        }
+        result.addAll(cards);
       } catch (_) {
         // Un fallo gráfico no debe impedir la entrega de un aviso.
       }

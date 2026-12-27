@@ -263,6 +263,73 @@ Future<Map<String, Uint8List>> renderCards(
   }
 }
 
+// Android widgets cannot run a Flutter ticker. Sample the same paper curl
+// as the app and send a single, bounded RGBA frame per launcher update.
+Future<void> animateWidgetPage(
+  Uint8List previous,
+  Uint8List next,
+  bool reverse,
+  Future<bool> Function(Uint8List) present,
+) async {
+  const side = 488;
+  Future<ui.Image> decode(Uint8List png) async {
+    final codec = await ui.instantiateImageCodec(png, targetWidth: side);
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  final front = await decode(reverse ? next : previous);
+  try {
+    final under = await decode(reverse ? previous : next);
+    try {
+      final clock = Stopwatch()..start();
+      const duration = 560;
+      for (var step = 1; step < 14; step++) {
+        final remaining = step * 40 - clock.elapsedMilliseconds;
+        if (remaining > 0) {
+          await Future<void>.delayed(Duration(milliseconds: remaining));
+        }
+        if (clock.elapsedMilliseconds >= duration) break;
+        // Skip late frames instead of queueing them behind a slow launcher.
+        step = math.max(step, clock.elapsedMilliseconds ~/ 40);
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawImage(under, Offset.zero, Paint());
+        canvas.scale(side / calendarSize.width);
+        TurnPainter(
+          front,
+          AlwaysStoppedAnimation(step / 14),
+          reverse,
+        ).paint(canvas, calendarSize);
+        final picture = recorder.endRecording();
+        final ui.Image frame;
+        try {
+          frame = await picture.toImage(side, side);
+        } finally {
+          picture.dispose();
+        }
+        try {
+          final bytes = await frame.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          if (bytes == null || !await present(bytes.buffer.asUint8List())) {
+            break;
+          }
+        } finally {
+          frame.dispose();
+        }
+      }
+    } finally {
+      under.dispose();
+    }
+  } finally {
+    front.dispose();
+  }
+}
+
 Future<Uint8List> _paint(
   Widget child,
   Size size,
