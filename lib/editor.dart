@@ -1,3 +1,4 @@
+import 'date_sheet.dart';
 import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -565,21 +566,17 @@ class _EditorState extends State<_Editor> {
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   children: [
-                    PopupMenuButton<String>(
-                      onSelected: (v) => setState(() => currency = v),
-                      itemBuilder: (_) => [
-                        for (final c in currencies)
-                          PopupMenuItem(value: c, child: Text(c)),
-                      ],
-                      child: selector(currency),
+                    ChoicePill(
+                      currency,
+                      {for (final c in currencies) c: c},
+                      (v) => setState(() => currency = v),
+                      hint: 'Moneda',
                     ),
-                    PopupMenuButton<Period>(
-                      onSelected: (v) => setState(() => period = v),
-                      itemBuilder: (_) => [
-                        for (final p in Period.values)
-                          PopupMenuItem(value: p, child: Text(p.label)),
-                      ],
-                      child: selector(period.label),
+                    ChoicePill(
+                      period,
+                      {for (final p in Period.values) p: p.label},
+                      (v) => setState(() => period = v),
+                      hint: 'Frecuencia',
                     ),
                   ],
                 ),
@@ -596,13 +593,15 @@ class _EditorState extends State<_Editor> {
                           trial ? 'Primer cobro' : 'Próximo pago',
                           style: type(14),
                         ),
-                        trailing: Text(
+                        trailing: Pill(
                           DateFormat.yMMMd('es').format(date),
-                          style: type(14, weight: w5),
+                          arrow: false,
+                          color: ink,
+                          bg: pillColor,
                         ),
                         onTap: () async {
-                          final d = await showDatePicker(
-                            context: context,
+                          final d = await pickDate(
+                            context,
                             initialDate: date,
                             firstDate: trial
                                 ? DateTime(
@@ -628,6 +627,7 @@ class _EditorState extends State<_Editor> {
                           title: Text('Prueba gratuita', style: type(14)),
                           trailing: CupertinoSwitch(
                             value: trial,
+                            activeTrackColor: ink,
                             onChanged: (v) async {
                               if (!v) {
                                 setState(() {
@@ -642,8 +642,8 @@ class _EditorState extends State<_Editor> {
                                 widget.date.day + 1,
                               );
                               if (next.year > 2200) return;
-                              final d = await showDatePicker(
-                                context: context,
+                              final d = await pickDate(
+                                context,
                                 helpText: 'Fin de la prueba gratuita',
                                 initialDate: date.isBefore(next) ? next : date,
                                 firstDate: next,
@@ -702,22 +702,4 @@ class _EditorState extends State<_Editor> {
       ],
     );
   }
-
-  Widget selector(String s) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(
-      color: chip,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          s,
-          style: type(13, weight: w5, color: secondary),
-        ),
-        const Icon(Icons.expand_more, size: 16, color: secondary),
-      ],
-    ),
-  );
 }

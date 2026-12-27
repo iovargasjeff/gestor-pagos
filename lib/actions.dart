@@ -1,3 +1,4 @@
+import 'controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'design.dart';
@@ -13,62 +14,73 @@ Future<void> updateCharge(
   Change? action,
 ]) async {
   final s = c.service;
-  action ??= await showModalBottomSheet<Change>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Mark(s.brand, size: 58, sticker: true, angle: -.08),
-            const SizedBox(height: 12),
-            Text(s.name, style: type(21, weight: w6)),
-            Text(money(c.amount, s.currency), style: type(32, weight: w6)),
-            Text(
-              '${DateFormat.yMMMMd("es").format(c.date)} · ${s.period.label}',
-              style: type(14, color: secondary),
+  action ??= await panel<Change>(
+    context,
+    (ctx) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('Detalle del pago'),
+        Center(child: Mark(s.brand, size: 62, sticker: true, angle: -.08)),
+        const SizedBox(height: 10),
+        Text(
+          s.name,
+          textAlign: TextAlign.center,
+          style: type(20, weight: w6),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            money(c.amount, s.currency),
+            textAlign: TextAlign.center,
+            style: type(39, weight: w6),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${DateFormat.yMMMMd("es").format(c.date)} · ${s.period.label}',
+          textAlign: TextAlign.center,
+          style: type(14, color: secondary),
+        ),
+        const SizedBox(height: 23),
+        Capsule(
+          c.paid ? 'Marcar pendiente' : 'Marcar como pagado',
+          () => Navigator.pop(ctx, Change.pay),
+          dark: true,
+        ),
+        const SizedBox(height: 20),
+        CardRows([
+          OptionRow(
+            'Editar importe de este pago',
+            leading: const Glyph('editar'),
+            trailing: const Glyph('siguiente', size: 16, color: secondary),
+            onTap: () => Navigator.pop(ctx, Change.price),
+          ),
+          if (s.status == Status.active) ...[
+            OptionRow(
+              'Pausar servicio',
+              leading: const Glyph('pausa'),
+              onTap: () => Navigator.pop(ctx, Change.pause),
             ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: Capsule(
-                c.paid ? 'Marcar pendiente' : 'Marcar como pagado',
-                () => Navigator.pop(ctx, Change.pay),
-                dark: true,
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Editar importe de este pago'),
-              onTap: () => Navigator.pop(ctx, Change.price),
-            ),
-            if (s.status == Status.active) ...[
-              ListTile(
-                leading: const Icon(Icons.pause_rounded),
-                title: const Text('Pausar servicio'),
-                onTap: () => Navigator.pop(ctx, Change.pause),
-              ),
-              ListTile(
-                leading: const Icon(Icons.close_rounded),
-                title: const Text('Marcar como cancelado'),
-                subtitle: const Text('Se conservan los pagos registrados'),
-                onTap: () => Navigator.pop(ctx, Change.cancel),
-              ),
-            ],
-            ListTile(
-              textColor: danger,
-              iconColor: danger,
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Eliminar servicio e historial'),
-              onTap: () => Navigator.pop(ctx, Change.delete),
+            OptionRow(
+              'Marcar como cancelado',
+              leading: const Glyph('cerrar'),
+              caption: 'Se conservan los pagos anteriores',
+              onTap: () => Navigator.pop(ctx, Change.cancel),
             ),
           ],
-        ),
-      ),
+        ]),
+        const SizedBox(height: 14),
+        CardRows([
+          OptionRow(
+            'Eliminar servicio e historial',
+            leading: const Glyph('eliminar', color: danger),
+            color: danger,
+            onTap: () => Navigator.pop(ctx, Change.delete),
+          ),
+        ]),
+      ],
     ),
   );
   if (action == null || !context.mounted) return;
@@ -82,10 +94,7 @@ Future<void> updateCharge(
         notice = c.paid ? 'Pago pendiente' : 'Pago registrado';
         undo = () => store.record(c, paid: c.paid);
       case Change.price:
-        final amount = await showDialog<int>(
-          context: context,
-          builder: (_) => _Price(c.amount),
-        );
+        final amount = await panel<int>(context, (_) => _Price(c.amount));
         if (amount == null) return;
         await store.record(c, amount: amount);
       case Change.pause:
@@ -99,22 +108,37 @@ Future<void> updateCharge(
             : 'Servicio cancelado en la app';
         undo = () => store.status(s, s.status);
       case Change.delete:
-        final sure = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text('¿Eliminar ${s.name}?'),
-            content: const Text(
-              'Se eliminarán todos sus vencimientos y pagos guardados.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Volver'),
+        final sure = await panel<bool>(
+          context,
+          (ctx) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetTitle('Eliminar servicio'),
+              Center(child: Mark(s.brand, size: 48, sticker: true)),
+              const SizedBox(height: 14),
+              Text(
+                '¿Eliminar ${s.name}?',
+                style: type(21, weight: w6),
+                textAlign: TextAlign.center,
               ),
-              TextButton(
+              const SizedBox(height: 10),
+              Text(
+                'Se borrarán sus vencimientos y su historial de pagos. Esta acción es permanente.',
+                style: type(14, color: secondary),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 22),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: danger,
+                  minimumSize: const Size(0, 50),
+                ),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Eliminar', style: TextStyle(color: danger)),
+                child: const Text('Eliminar'),
               ),
+              const SizedBox(height: 10),
+              Capsule('Volver', () => Navigator.pop(ctx, false)),
             ],
           ),
         );
@@ -150,21 +174,31 @@ class _Price extends StatefulWidget {
 class _PriceState extends State<_Price> {
   late String text = (widget.cents / 100).toStringAsFixed(2);
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Importe del vencimiento'),
-    content: TextFormField(
-      initialValue: text,
-      autofocus: true,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      onChanged: (s) => setState(() => text = s),
-      decoration: const InputDecoration(helperText: 'Solo cambia este recibo'),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Volver'),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SheetTitle('Editar importe'),
+      TextFormField(
+        initialValue: text,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (s) => setState(() => text = s),
+        textAlign: TextAlign.center,
+        style: type(38, weight: w6),
+        decoration: const InputDecoration(border: InputBorder.none),
       ),
+      Text(
+        'Solo cambia este recibo.',
+        textAlign: TextAlign.center,
+        style: type(14, color: secondary),
+      ),
+      const SizedBox(height: 22),
       FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          backgroundColor: ink,
+        ),
         onPressed: parsePrice(text) == null
             ? null
             : () => Navigator.pop(context, parsePrice(text)),

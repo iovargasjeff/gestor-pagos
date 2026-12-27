@@ -1,3 +1,4 @@
+import 'controls.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -179,53 +180,84 @@ class _HomeState extends State<Home>
     ),
   );
   Future<void> settings() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => SafeArea(
-        child: ListenableBuilder(
-          listenable: store,
-          builder: (_, __) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Mis pagos', style: type(24, weight: w6)),
-                const SizedBox(height: 8),
-                Text(
-                  'Este dispositivo · Sin cuenta',
-                  style: type(14, color: secondary),
-                ),
-                const SizedBox(height: 20),
-                SegmentedButton<String>(
-                  segments: [
-                    for (final c in currencies)
-                      ButtonSegment(
-                        value: c,
-                        label: Text(c == 'PEN' ? 'Soles' : 'Dólares'),
-                      ),
-                  ],
-                  selected: {store.currency},
-                  onSelectionChanged: (set) => store.select(set.first),
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.bar_chart_rounded),
-                  title: const Text('Estadísticas'),
+    await panel<void>(
+      context,
+      (ctx) => ListenableBuilder(
+        listenable: store,
+        builder: (_, _) {
+          final inactive = store.data.services.where(
+            (s) => s.status != Status.active,
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetTitle('Ajustes'),
+              CardRows([
+                OptionRow(
+                  'Estadísticas',
+                  leading: const Glyph('estadisticas'),
+                  trailing: const Glyph(
+                    'siguiente',
+                    size: 17,
+                    color: secondary,
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
                     insights();
                   },
                 ),
+              ]),
+              const SizedBox(height: 24),
+              Text('Moneda del calendario', style: type(16, weight: w6)),
+              const SizedBox(height: 12),
+              Segments(
+                const ['Soles  S/', 'Dólares  USD'],
+                currencies.indexOf(store.currency),
+                (i) => store.select(currencies[i]),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                'Cada moneda tiene su propio saldo. Cambiar de vista conserva los importes originales.',
+                style: type(13, color: secondary),
+              ),
+              if (inactive.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                Text('Servicios inactivos', style: type(16, weight: w6)),
+                const SizedBox(height: 10),
+                CardRows([
+                  for (final s in inactive)
+                    OptionRow(
+                      s.name,
+                      caption: s.status == Status.paused
+                          ? 'En pausa'
+                          : 'Cancelado',
+                      leading: Mark(s.brand),
+                      trailing: const Pill(
+                        'Reactivar',
+                        arrow: false,
+                        bg: Colors.white,
+                        color: ink,
+                      ),
+                      onTap: () => store.status(s, Status.active),
+                    ),
+                ]),
+              ],
+              const SizedBox(height: 24),
+              CardRows([
+                const OptionRow(
+                  'Datos en este celular',
+                  caption: 'Sin cuenta ni sincronización',
+                  leading: Icon(
+                    Icons.phone_iphone_rounded,
+                    size: 20,
+                    color: ink,
+                  ),
+                ),
                 if (store.data.services.isEmpty)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Usar datos de ejemplo'),
-                    leading: const Icon(Icons.auto_awesome_outlined),
+                  OptionRow(
+                    'Usar datos de ejemplo',
+                    leading: const Glyph('agregar'),
                     onTap: () async {
                       await store.examples(today);
                       if (mounted) {
@@ -235,39 +267,24 @@ class _HomeState extends State<Home>
                     },
                   ),
                 if (store.hasSamples)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.layers_clear_outlined),
-                    title: const Text('Quitar datos de ejemplo'),
+                  OptionRow(
+                    'Quitar datos de ejemplo',
+                    leading: const Glyph('eliminar', color: danger),
+                    color: danger,
                     onTap: () async {
                       await store.clearSamples();
                       if (ctx.mounted) Navigator.pop(ctx);
                     },
                   ),
-                for (final s in store.data.services.where(
-                  (s) => s.status != Status.active,
-                ))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Mark(s.brand),
-                    title: Text(s.name),
-                    subtitle: Text(
-                      s.status == Status.paused ? 'En pausa' : 'Cancelado',
-                    ),
-                    trailing: TextButton(
-                      onPressed: () => store.status(s, Status.active),
-                      child: const Text('Reactivar'),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Capsule('Añadir pago', () {
-                  Navigator.pop(ctx);
-                  add();
-                }, dark: true),
-              ],
-            ),
-          ),
-        ),
+              ]),
+              const SizedBox(height: 22),
+              Capsule('Añadir pago', () {
+                Navigator.pop(ctx);
+                add();
+              }, dark: true),
+            ],
+          );
+        },
       ),
     );
   }
@@ -487,9 +504,17 @@ class _HomeState extends State<Home>
                     final h = box.maxHeight;
                     final gutter = box.maxWidth < 365 ? 16.0 : 24.0;
                     final available = store.data.month(summary, store.currency);
-                    final compact = h < 710;
-                    final top = compact ? 5.0 : 24.0,
-                        gap = compact ? 26.0 : 50.0;
+                    final compact = h < 750;
+                    final top = h < 690
+                            ? 5.0
+                            : compact
+                            ? 12.0
+                            : 24.0,
+                        gap = h < 690
+                            ? 26.0
+                            : compact
+                            ? 38.0
+                            : 50.0;
                     final fixed =
                         52 +
                         top +
