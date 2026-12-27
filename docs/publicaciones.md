@@ -2,13 +2,13 @@
 
 ## Flujo
 
-El trabajo diario se sube a `development`. Abre un PR hacia `main` y revisa los cambios. Al fusionarlo, [Publicar APK](../.github/workflows/release-android.yml) compila el commit integrado. Cerrar un PR sin fusionar y hacer un push directo no publican versiones. Para repetir una ejecución fallida, usa **Re-run failed jobs**. Para lanzar una versión nueva a mano, usa **Run workflow** sobre `main`.
+El trabajo diario se sube a `development`. Abre un PR hacia `main` y revisa los cambios. Al actualizarse `main`, [Publicar APK](../.github/workflows/release-android.yml) consulta en GitHub si el commit corresponde a un PR fusionado en esa rama. Solo entonces se compila el commit integrado. Cerrar un PR sin fusionar y hacer un push directo no publican versiones. Para repetir una ejecución fallida, usa **Re-run failed jobs**. Para lanzar una versión nueva a mano, usa **Run workflow** sobre `main`.
 
 1. Un ejecutor con permiso de lectura prepara Flutter 3.35.4 y JDK 21, respeta el archivo de dependencias, ejecuta el análisis y las pruebas y compila un APK universal sin firma con `GESTOR_DISTRIBUTION=true`.
 2. El entorno `android-release`, restringido a `main`, recibe el APK en otro ejecutor. Comprueba paquete, versión, firma y huella del certificado antes de publicar. El archivo intermedio expira en un día.
 3. [Releases](https://github.com/iovargasjeff/gestor-pagos/releases) contiene el APK firmado y su suma SHA-256. El repositorio es privado. Inicia sesión con acceso al proyecto para descargarlos.
 
-El nombre de versión sale de `pubspec.yaml`. El número de compilación se calcula sumando 9 al número de ejecución de este flujo. Cada fusión obtiene un número nuevo aunque el nombre se mantenga. La primera etiqueta prevista es `v0.2.5+10`. Si se sustituye el flujo por otro, ajusta la base para que los números sigan creciendo.
+El nombre de versión sale de `pubspec.yaml`. El número de compilación se calcula sumando 9 al número de ejecución de este flujo. Cada fusión obtiene un número nuevo aunque el nombre se mantenga. Las ejecuciones omitidas o fallidas pueden dejar saltos entre números. Si se sustituye el flujo por otro, ajusta la base para que los números sigan creciendo.
 
 ## Primera instalación
 
