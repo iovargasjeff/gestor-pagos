@@ -29,6 +29,14 @@ class PaymentStore extends ChangeNotifier {
   Future<void> select(String code) => _write(() => _repository.select(code));
   Future<void> add(Service s, {int? firstAmount}) =>
       _write(() => _repository.add(s, firstAmount: firstAmount));
+  Future<void> reschedule(Charge c, DateTime date) {
+    final day = dateOnly(date);
+    if (day.year < 1900 || day.year > 2200) {
+      throw ArgumentError('Fecha fuera del calendario');
+    }
+    return _write(() => _repository.reschedule(c, day));
+  }
+
   Future<void> changeRate(Charge c, int? amount) =>
       _write(() => _repository.changeRate(c, amount));
   Future<void> record(Charge c, {int? amount, bool? paid}) =>

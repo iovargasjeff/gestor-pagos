@@ -115,20 +115,23 @@ List<Charge> previewCharges(DateTime today) {
 
 class Charge {
   final Service service;
-  final DateTime date;
+  // La identidad del recibo se conserva aunque cambie de mes.
+  final DateTime date, scheduled;
   final int? amount;
   final bool variable;
   final bool paid;
   const Charge(
     this.service,
-    this.date,
+    DateTime date,
     this.amount,
     this.paid, {
     this.variable = false,
-  });
+    DateTime? scheduled,
+  }) : date = date,
+       scheduled = scheduled ?? date;
   String get displayAmount =>
       amount == null ? 'Por definir' : money(amount!, service.currency);
-  ChargeKey get key => (service.id, keyDate(date));
+  ChargeKey get key => (service.id, keyDate(scheduled));
 }
 
 extension Charges on Iterable<Charge> {
@@ -155,13 +158,29 @@ class Ledger {
   final List<Service> services;
   final Map<ChargeKey, Payment> payments;
   final Map<int, List<Rate>> rates;
-  const Ledger(this.services, this.payments, [this.rates = const {}]);
+  final Map<ChargeKey, DateTime> moves;
+  const Ledger(
+    this.services,
+    this.payments, [
+    this.rates = const {},
+    this.moves = const {},
+  ]);
   List<Charge> month(DateTime date, String currency) {
     final result = <Charge>[];
+    final incoming = <int, List<DateTime>>{};
+    for (final e in moves.entries) {
+      if (monthDistance(date, e.value) == 0) {
+        (incoming[e.key.$1] ??= []).add(DateTime.parse(e.key.$2));
+      }
+    }
     for (final s in services) {
       if (s.currency != currency) continue;
-      for (final d in s.dates(date)) {
-        final entry = payments[(s.id, keyDate(d))];
+      final regular = s
+          .dates(date)
+          .where((d) => !moves.containsKey((s.id, keyDate(d))));
+      for (final d in regular.followedBy(incoming[s.id] ?? const [])) {
+        final key = (s.id, keyDate(d));
+        final entry = payments[key];
         if (s.status != Status.active && entry?.paid != true) continue;
         int? price = s.price;
         for (final rule in rates[s.id] ?? const <Rate>[]) {
@@ -171,9 +190,10 @@ class Ledger {
         result.add(
           Charge(
             s,
-            d,
+            moves[key] ?? d,
             entry?.price ?? price,
             entry?.paid ?? false,
+            scheduled: d,
             variable: price == null,
           ),
         );
@@ -181,7 +201,9 @@ class Ledger {
     }
     result.sort((a, b) {
       final diff = a.date.compareTo(b.date);
-      return diff == 0 ? a.service.id.compareTo(b.service.id) : diff;
+      if (diff != 0) return diff;
+      final service = a.service.id.compareTo(b.service.id);
+      return service == 0 ? a.scheduled.compareTo(b.scheduled) : service;
     });
     return result;
   }
