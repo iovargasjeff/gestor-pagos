@@ -1,0 +1,25 @@
+# Arquitectura inicial
+
+Flutter y Dart para Android e iOS. El calendario, la lista, el panel y el resumen leen la misma proyección mensual. La base SQLite local es la única autoridad persistente. No hay API, credenciales, analítica remota ni dependencia de red al abrir la app.
+
+## Responsabilidades
+
+| Capa | Responsabilidad |
+|---|---|
+| Dominio | Servicios, categorías, importe en unidades menores, moneda y fechas civiles. Expandir recurrencias de forma determinista sin depender de widgets ni SQL |
+| Datos | Repositorio SQLite con sqflite. Migraciones por versión, claves foráneas, parámetros enlazados y transacciones. Base temporal real para pruebas |
+| Aplicación | Controlador observable que coordina consultas y mutaciones. Tras cada escritura publica un estado coherente y permite derivar totales y gráficos |
+| Presentación | Widgets, dibujo de papel, máscaras, sombras, gestos y transiciones. Mantener el progreso de las animaciones fuera del modelo persistente |
+| Recursos | SVG empaquetados con procedencia, pictogramas y tipografía local. La aplicación no necesita el visor de referencias |
+
+Se elige sqflite para usar la implementación móvil de SQLite directamente y evitar generación de código. El contrato del repositorio permite cambiar de adaptador sin tocar el cálculo mensual.
+
+## Persistencia
+
+Una serie registra id estable, nombre, marca, categoría, fecha inicial, frecuencia, moneda, importe previsto y estado. Una excepción por serie y fecha registra pago, anulación o importe específico. Congelar el importe al marcar como pagado. Una serie mensual que comenzó un día 31 se ajusta al último día válido y recupera el 31 cuando existe. Resolver fechas por calendario, nunca sumando bloques de 30 días. Evitar coma flotante en importes y mezclar monedas en el saldo.
+
+El usuario edita un borrador hasta confirmar. El repositorio guarda una sola vez y notifica el cambio después de completarse. La presentación puede retener temporalmente la imagen del mes anterior. No consultar la base en cada cuadro de animación. En una fase posterior se podría sincronizar el repositorio mediante identificadores y revisiones, conservando la experiencia sin conexión.
+
+## Interfaz
+
+A 390 puntos usar margen 24, tarjeta de 342, doce aros, siete columnas y un paso de fila de 42. Adaptar los márgenes y filas a la superficie disponible. Para el giro, componer el mes entrante por debajo, deformar la hoja saliente y dibujar un reverso con iluminación y sombra. El panel diario crece a partir del centro medido de la celda. Compartir la misma información en la alternativa accesible de lista. Verificar por separado los efectos y la lógica.
