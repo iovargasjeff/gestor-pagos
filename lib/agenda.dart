@@ -1,3 +1,4 @@
+import 'controls.dart';
 import 'package:flutter/material.dart';
 import 'design.dart';
 import 'domain.dart';
@@ -17,21 +18,21 @@ class Agenda extends StatefulWidget {
 
 class _AgendaState extends State<Agenda> {
   Ordering order = Ordering.date;
-  List<List<Charge>> sections(bool paid) {
-    final groups = widget.items
-        .where((c) => c.paid == paid)
-        .grouped
-        .values
-        .toList();
-    if (order == Ordering.price) {
-      groups.sort((a, b) => b.total.compareTo(a.total));
-    }
-    if (order == Ordering.name) {
-      groups.sort(
-        (a, b) => a.first.service.name.compareTo(b.first.service.name),
-      );
-    }
-    return groups;
+  List<Charge> sections(bool paid) {
+    final rows = widget.items.where((c) => c.paid == paid).toList();
+    rows.sort((a, b) {
+      final main = switch (order) {
+        Ordering.price => b.amount.compareTo(a.amount),
+        Ordering.name => a.service.name.toLowerCase().compareTo(
+          b.service.name.toLowerCase(),
+        ),
+        Ordering.date => 0,
+      };
+      if (main != 0) return main;
+      final date = a.date.compareTo(b.date);
+      return date == 0 ? a.service.id.compareTo(b.service.id) : date;
+    });
+    return rows;
   }
 
   @override
@@ -44,48 +45,15 @@ class _AgendaState extends State<Agenda> {
             Expanded(
               child: Text('Próximos', style: type(18, weight: w6)),
             ),
-            PopupMenuButton<Ordering>(
-              tooltip: 'Ordenar',
-              offset: const Offset(0, 32),
-              initialValue: order,
-              onSelected: (o) => setState(() => order = o),
-              itemBuilder: (context) => [
-                for (final o in Ordering.values)
-                  PopupMenuItem(
-                    value: o,
-                    child: Text(
-                      const ['Por fecha', 'Por importe', 'Por nombre'][o.index],
-                    ),
-                  ),
-              ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: chip,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      const [
-                        'Por fecha',
-                        'Por importe',
-                        'Por nombre',
-                      ][order.index],
-                      style: type(12, weight: w6, color: secondary),
-                    ),
-                    const SizedBox(width: 3),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 15,
-                      color: secondary,
-                    ),
-                  ],
-                ),
-              ),
+            ChoicePill(
+              order,
+              const {
+                Ordering.date: 'Por fecha',
+                Ordering.price: 'Por importe',
+                Ordering.name: 'Por nombre',
+              },
+              (v) => setState(() => order = v),
+              hint: 'Ordenar',
             ),
           ],
         ),
@@ -119,7 +87,7 @@ class _AgendaState extends State<Agenda> {
                       ),
                     ),
                   ),
-                for (final group in pending) row(group),
+                for (final charge in pending) row(charge),
                 if (paid.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 14, bottom: 3),
@@ -128,7 +96,7 @@ class _AgendaState extends State<Agenda> {
                       style: type(13, color: secondary, weight: w5),
                     ),
                   ),
-                  for (final group in paid) row(group),
+                  for (final charge in paid) row(charge),
                 ],
                 if (widget.items.isEmpty)
                   Center(
@@ -142,50 +110,30 @@ class _AgendaState extends State<Agenda> {
     );
   }
 
-  Widget row(List<Charge> group) {
-    final first = group.first, large = group.length > 1;
+  Widget row(Charge first) {
     final overdue = !first.paid && first.date.isBefore(widget.today);
     return Builder(
       builder: (ctx) => InkWell(
+        key: ValueKey(first.key),
+        borderRadius: BorderRadius.circular(13),
         onTap: () {
           final box = ctx.findRenderObject()! as RenderBox;
-          widget.open(
-            first.date,
-            group,
-            box.localToGlobal(box.size.center(Offset.zero)),
-          );
+          widget.open(first.date, [
+            first,
+          ], box.localToGlobal(box.size.center(Offset.zero)));
         },
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: large ? 60 : 46),
+          constraints: BoxConstraints(minHeight: 51),
           child: Row(
             children: [
-              if (large)
-                SizedBox.square(
-                  dimension: 40,
-                  child: Stack(
-                    children: [
-                      for (int i = group.length.clamp(1, 3) - 1; i >= 0; i--)
-                        Positioned(
-                          left: i * 4.0,
-                          bottom: i * 4.0,
-                          child: Mark(
-                            group[i].service.brand,
-                            size: 31,
-                            sticker: true,
-                          ),
-                        ),
-                    ],
-                  ),
-                )
-              else
-                Mark(first.service.brand),
+              Mark(first.service.brand, size: 32),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      large ? '${group.length} pagos' : first.service.name,
+                      first.service.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: type(14.5, weight: w6),
@@ -194,11 +142,7 @@ class _AgendaState extends State<Agenda> {
                     Row(
                       children: [
                         if (first.paid)
-                          const Icon(
-                            Icons.check_rounded,
-                            size: 13,
-                            color: paidGreen,
-                          ),
+                          const Glyph("check", size: 13, color: paidGreen),
                         Flexible(
                           child: Text(
                             shortDate(first.date, widget.today),
@@ -221,7 +165,7 @@ class _AgendaState extends State<Agenda> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    money(group.total, first.service.currency),
+                    money(first.amount, first.service.currency),
                     style: type(
                       14.5,
                       weight: w6,
