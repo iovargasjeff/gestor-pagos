@@ -12,11 +12,13 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
 
 [Descargar el APK firmado](https://github.com/iovargasjeff/gestor-pagos/releases/latest) · [Publicación automática y migración desde la versión USB](docs/publicaciones.md)
 
-## Cambiar un vencimiento en la versión 0.2.5
+## Cambiar un vencimiento
 
 - Mantén pulsado un icono individual y suéltalo sobre el nuevo día. El calendario resalta el destino. Puedes soltarlo en un día que ya tenga pagos.
 - Para elegir otro mes o año, arrastra el icono a **Fecha** y pulsa **Confirmar fecha** en el selector. También puedes tocar un pago y elegir **Editar fecha**.
-- Si hay varios pagos el mismo día, abre el grupo y selecciona uno. Se conserva el importe, el estado de pago y la programación de los demás vencimientos. **Deshacer** revierte el último movimiento.
+- En los pagos mensuales, al mover el recibo dentro de su mes, el día elegido se aplica a ese mes y a los siguientes. Si eliges el 31, los meses más cortos usan su último día.
+- Para mover solo un recibo, desactiva **Aplicar a los próximos meses** en **Editar fecha**. Cambiar el mes de destino también mueve solo ese recibo. Se conservan los importes, el estado de pago y las fechas de los otros recibos ya pagados.
+- Si hay varios pagos el mismo día, abre el grupo y selecciona uno. **Deshacer** revierte el último cambio de fecha.
 
 ## Android
 

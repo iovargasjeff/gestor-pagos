@@ -5,21 +5,47 @@ import 'controls.dart';
 import 'domain.dart';
 import 'design.dart';
 
+typedef PaymentDate = ({DateTime date, bool monthly});
+
 Future<DateTime?> pickDate(
   BuildContext context, {
   required DateTime initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
   String helpText = 'Próximo pago',
-}) => panel<DateTime>(
-  context,
-  (_) => _DateSheet(initialDate, firstDate, lastDate, helpText),
-);
+}) async {
+  final selection = await panel<PaymentDate>(
+    context,
+    (_) => _DateSheet(initialDate, firstDate, lastDate, helpText),
+  );
+  return selection?.date;
+}
+
+Future<PaymentDate?> pickPaymentDate(BuildContext context, Charge charge) =>
+    panel<PaymentDate>(
+      context,
+      (_) => _DateSheet(
+        charge.date,
+        DateTime(1900),
+        DateTime(2200, 12, 31),
+        'Editar fecha',
+        monthlyPeriod: charge.canChangeMonthlyDay
+            ? monthOf(charge.scheduled)
+            : null,
+      ),
+    );
 
 class _DateSheet extends StatefulWidget {
   final DateTime initial, first, last;
   final String title;
-  const _DateSheet(this.initial, this.first, this.last, this.title);
+  final DateTime? monthlyPeriod;
+  const _DateSheet(
+    this.initial,
+    this.first,
+    this.last,
+    this.title, {
+    this.monthlyPeriod,
+  });
   @override
   State<_DateSheet> createState() => _DateSheetState();
 }
@@ -27,6 +53,7 @@ class _DateSheet extends StatefulWidget {
 class _DateSheetState extends State<_DateSheet> {
   late DateTime selected = widget.initial, month = monthOf(selected);
   bool years = false;
+  bool repeatMonthly = true;
   final now = dateOnly(DateTime.now());
   bool allowed(DateTime d) =>
       !d.isBefore(widget.first) && !d.isAfter(widget.last);
@@ -192,10 +219,31 @@ class _DateSheetState extends State<_DateSheet> {
               ),
           ],
         ),
+        if (widget.monthlyPeriod == monthOf(selected)) ...[
+          const SizedBox(height: 8),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              'Aplicar a los próximos meses',
+              style: type(14, weight: w5),
+            ),
+            value: repeatMonthly,
+            onChanged: (value) => setState(() => repeatMonthly = value),
+          ),
+        ] else if (widget.monthlyPeriod != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Solo cambia este vencimiento',
+            style: type(13, color: secondary),
+          ),
+        ],
         const SizedBox(height: 14),
         Capsule(
           'Confirmar fecha',
-          () => Navigator.pop(context, selected),
+          () => Navigator.pop(context, (
+            date: selected,
+            monthly: repeatMonthly && widget.monthlyPeriod == monthOf(selected),
+          )),
           dark: true,
         ),
       ],

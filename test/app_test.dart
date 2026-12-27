@@ -626,16 +626,26 @@ void main() {
     await finger.moveTo(t.getCenter(day('2026-12-21')));
     await t.pumpAndSettle();
     expect(find.text('Mover al 21 de diciembre de 2026'), findsOneWidget);
+    expect(find.text('Este mes y los siguientes'), findsOneWidget);
     await capture(t, 'mover-dia');
     await finger.up();
     await t.pumpAndSettle();
     expect(db.data.month(today, 'USD').grouped[18], isNull);
     expect(db.data.month(today, 'USD').grouped[21], hasLength(2));
+    expect(
+      db.data
+          .month(DateTime(2027, 2), 'USD')
+          .singleWhere((c) => c.service.brand == 'spotify')
+          .date
+          .day,
+      21,
+    );
     expect(pending(today), 5897);
     await capture(t, 'movido');
     await t.tap(find.text('Deshacer'));
     await t.pumpAndSettle();
     expect(db.data.moves, isEmpty);
+    expect(db.data.monthlyDays, isEmpty);
     expect(
       db.data.month(today, 'USD').grouped[18]!.single.service.brand,
       'spotify',
@@ -689,11 +699,25 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('date-2026-12-27')));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Aplicar a los próximos meses'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Aplicar a los próximos meses'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Confirmar fecha'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Confirmar fecha'));
     await t.pumpAndSettle();
     final groups = db.data.month(today, 'USD').grouped;
     expect(groups[24], hasLength(2));
     expect(groups[27]!.single.service.brand, 'netflix');
+    expect(
+      db.data
+          .month(DateTime(2027, 1), 'USD')
+          .singleWhere((c) => c.service.brand == 'netflix')
+          .date
+          .day,
+      24,
+    );
   });
 
   screenTest('Fecha · origen, día libre y cancelación del selector', (t) async {

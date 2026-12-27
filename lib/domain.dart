@@ -116,7 +116,7 @@ List<Charge> previewCharges(DateTime today) {
 class Charge {
   final Service service;
   // La identidad del recibo se conserva aunque cambie de mes.
-  final DateTime date, scheduled;
+  final DateTime date, scheduled, planned;
   final int? amount;
   final bool variable;
   final bool paid;
@@ -127,10 +127,18 @@ class Charge {
     this.paid, {
     this.variable = false,
     DateTime? scheduled,
-  }) : scheduled = scheduled ?? date;
+    DateTime? planned,
+  }) : scheduled = scheduled ?? date,
+       planned = planned ?? scheduled ?? date;
   String get displayAmount =>
       amount == null ? 'Por definir' : money(amount!, service.currency);
   ChargeKey get key => (service.id, keyDate(scheduled));
+
+  bool get canChangeMonthlyDay =>
+      service.period == Period.monthly && service.status == Status.active;
+
+  bool canChangeMonthlyDayOn(DateTime target) =>
+      canChangeMonthlyDay && monthDistance(scheduled, target) == 0;
 }
 
 extension Charges on Iterable<Charge> {
@@ -152,18 +160,39 @@ extension Charges on Iterable<Charge> {
 }
 
 typedef Rate = ({DateTime from, int? amount});
+typedef MonthlyDay = ({DateTime from, int day});
+
+DateTime monthlyDate(DateTime scheduled, List<MonthlyDay> rules) {
+  var day = scheduled.day;
+  for (final rule in rules) {
+    if (rule.from.isAfter(scheduled)) break;
+    day = rule.day;
+  }
+  return DateTime(
+    scheduled.year,
+    scheduled.month,
+    math.min(day, daysIn(scheduled)),
+  );
+}
 
 class Ledger {
   final List<Service> services;
   final Map<ChargeKey, Payment> payments;
   final Map<int, List<Rate>> rates;
   final Map<ChargeKey, DateTime> moves;
+  final Map<int, List<MonthlyDay>> monthlyDays;
   const Ledger(
     this.services,
     this.payments, [
     this.rates = const {},
     this.moves = const {},
+    this.monthlyDays = const {},
   ]);
+
+  DateTime dateOf(Charge c) =>
+      moves[c.key] ??
+      monthlyDate(c.scheduled, monthlyDays[c.service.id] ?? const []);
+
   List<Charge> month(DateTime date, String currency) {
     final result = <Charge>[];
     final incoming = <int, List<DateTime>>{};
@@ -186,13 +215,15 @@ class Ledger {
           if (rule.from.isAfter(d)) break;
           price = rule.amount;
         }
+        final planned = monthlyDate(d, monthlyDays[s.id] ?? const []);
         result.add(
           Charge(
             s,
-            moves[key] ?? d,
+            moves[key] ?? planned,
             entry?.price ?? price,
             entry?.paid ?? false,
             scheduled: d,
+            planned: planned,
             variable: price == null,
           ),
         );

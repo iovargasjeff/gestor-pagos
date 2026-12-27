@@ -44,6 +44,7 @@ void main() {
       // Reconstruir v2 con pagos y tarifas, antes de la tabla de cambios de fecha.
       final old = await databaseFactoryFfi.openDatabase(path);
       await old.execute('DROP TABLE moves');
+      await old.execute('DROP TABLE monthly_days');
       await old.setVersion(2);
       await old.close();
       db = await open();
@@ -68,6 +69,119 @@ void main() {
       expect(db.data.moves, isEmpty);
       expect(month(jan).single.paid, isTrue);
       expect(month(mar).single.date, mar);
+    },
+  );
+
+  test(
+    'Una fecha mensual conserva el historial, las excepciones y la copia',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('pagos_mensuales');
+      final path = '${dir.path}/pagos.sqlite';
+      Future<PaymentStore> open() =>
+          openPaymentStore(factory: databaseFactoryFfi, path: path);
+      var db = await open();
+      addTearDown(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+      Charge bill(int month) =>
+          db.data.month(DateTime(2028, month), 'PEN').single;
+      await db.add(service(Period.monthly), firstAmount: 3100);
+      await db.record(bill(1), paid: true);
+      await db.changeRate(bill(2), 2900);
+      await db.record(bill(3), amount: 3550);
+      await db.record(bill(5), paid: true);
+      await db.reschedule(bill(3), DateTime(2028, 3, 20));
+      await db.reschedule(bill(6), DateTime(2028, 6, 18));
+      await db.close();
+      final old = await databaseFactoryFfi.openDatabase(path);
+      await old.execute('DROP TABLE monthly_days');
+      await old.setVersion(3);
+      await old.close();
+      db = await open();
+      final original = bill(3);
+      final edit = await db.rescheduleMonthly(original, original.date);
+      expect(edit, isNotNull);
+      await db.close();
+      db = await open();
+      expect(bill(1).date, jan);
+      expect(bill(1).paid, isTrue);
+      expect(bill(1).amount, 3100);
+      expect(bill(2).date, feb);
+      expect(bill(3).date.day, 20);
+      expect(bill(3).key, original.key);
+      expect(bill(3).amount, 3550);
+      expect(bill(4).date.day, 20);
+      expect(bill(4).amount, 2900);
+      expect(bill(5).date.day, 31);
+      expect(bill(5).paid, isTrue);
+      expect(bill(6).date.day, 18);
+      expect(bill(7).date.day, 20);
+      expect(bill(7).amount, 2900);
+      expect(
+        overview(db.data, 'PEN', DateTime(2028, 4, 19), 1)['alerts'],
+        hasLength(1),
+      );
+      expect(
+        overview(db.data, 'PEN', DateTime(2028, 4, 29), 1)['alerts'],
+        isEmpty,
+      );
+
+      final file = backup(db.data, db.currency);
+      final malformed = jsonDecode(file) as Map<String, dynamic>;
+      (malformed['monthlyDays'] as List).add([
+        bill(3).service.id,
+        '2028-04-30',
+        32,
+      ]);
+      expect(() => parseBackup(jsonEncode(malformed)), throwsFormatException);
+      await db.delete(bill(3).service);
+      expect(db.data.monthlyDays, isEmpty);
+      await db.restore(parseBackup(file));
+      expect(bill(4).date.day, 20);
+      expect(bill(5).date.day, 31);
+      expect(await db.undoMonthlyDate(edit!), isTrue);
+      expect(bill(3).date.day, 20);
+      expect(bill(4).date.day, 30);
+      expect(bill(6).date.day, 18);
+      expect(db.data.monthlyDays, isEmpty);
+    },
+  );
+
+  test(
+    'El día 31 se recupera y deshacer restablece las reglas posteriores',
+    () async {
+      final db = await openPaymentStore(
+        factory: databaseFactoryFfi,
+        path: inMemoryDatabasePath,
+      );
+      addTearDown(db.close);
+      await db.add(
+        Service(
+          name: 'Internet',
+          brand: 'personal',
+          category: 'Servicios',
+          start: DateTime(2028, 1, 15),
+          price: 5000,
+          currency: 'PEN',
+          period: Period.monthly,
+        ),
+      );
+      Charge bill(int month) =>
+          db.data.month(DateTime(2028, month), 'PEN').single;
+      await db.rescheduleMonthly(bill(1), jan);
+      expect(bill(2).date, feb);
+      expect(bill(3).date, mar);
+      expect(await db.rescheduleMonthly(bill(2), feb), isNull);
+      await db.rescheduleMonthly(bill(4), DateTime(2028, 4, 8));
+      final change = await db.rescheduleMonthly(bill(3), DateTime(2028, 3, 10));
+      expect(bill(2).date, feb);
+      expect(bill(4).date.day, 10);
+      expect(bill(12).date.day, 10);
+      expect(await db.undoMonthlyDate(change!), isTrue);
+      expect(bill(3).date, mar);
+      expect(bill(4).date.day, 8);
+      expect(bill(12).date.day, 8);
     },
   );
 

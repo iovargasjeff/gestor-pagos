@@ -3,7 +3,11 @@ import 'domain.dart';
 import 'repository.dart';
 
 String backup(Ledger data, String currency) => jsonEncode({
-  'format': data.moves.isEmpty ? 'gestor-pagos/1' : 'gestor-pagos/2',
+  'format': data.monthlyDays.isNotEmpty
+      ? 'gestor-pagos/3'
+      : data.moves.isNotEmpty
+      ? 'gestor-pagos/2'
+      : 'gestor-pagos/1',
   'created': DateTime.now().toUtc().toIso8601String(),
   'currency': currency,
   'services': [
@@ -25,7 +29,7 @@ String backup(Ledger data, String currency) => jsonEncode({
     for (final e in data.payments.entries)
       [e.key.$1, e.key.$2, e.value.price, e.value.paid],
   ],
-  if (data.moves.isNotEmpty)
+  if (data.moves.isNotEmpty || data.monthlyDays.isNotEmpty)
     'moves': [
       for (final e in data.moves.entries)
         [e.key.$1, e.key.$2, keyDate(e.value)],
@@ -34,6 +38,12 @@ String backup(Ledger data, String currency) => jsonEncode({
     for (final e in data.rates.entries)
       for (final r in e.value) [e.key, keyDate(r.from), r.amount],
   ],
+  if (data.monthlyDays.isNotEmpty)
+    'monthlyDays': [
+      for (final entry in data.monthlyDays.entries)
+        for (final rule in entry.value)
+          [entry.key, keyDate(rule.from), rule.day],
+    ],
 });
 
 PaymentSnapshot parseBackup(String raw) {
@@ -42,7 +52,8 @@ PaymentSnapshot parseBackup(String raw) {
     if (!ok) throw const FormatException('Copia inválida');
   }
 
-  final hasMoves = doc['format'] == 'gestor-pagos/2';
+  final hasMonthlyDays = doc['format'] == 'gestor-pagos/3';
+  final hasMoves = hasMonthlyDays || doc['format'] == 'gestor-pagos/2';
   check(hasMoves || doc['format'] == 'gestor-pagos/1');
   String currency(String c) {
     check(currencies.contains(c));
@@ -116,12 +127,33 @@ PaymentSnapshot parseBackup(String raw) {
       );
       valid(r[0], r[1]);
       final ChargeKey key = (r[0], r[1]);
-      check(!moves.containsKey(key) && r[1] != r[2]);
+      check(!moves.containsKey(key) && (hasMonthlyDays || r[1] != r[2]));
       moves[key] = date(r[2]);
     }
   }
+  final monthlyDays = <int, List<MonthlyDay>>{};
+  if (hasMonthlyDays) {
+    check(doc['monthlyDays'] is List);
+    for (final row in doc['monthlyDays'] as List) {
+      check(
+        row is List &&
+            row.length == 3 &&
+            row[0] is int &&
+            row[1] is String &&
+            row[2] is int,
+      );
+      final int id = row[0];
+      final int day = row[2];
+      valid(id, row[1]);
+      check(services[id]?.period == Period.monthly && day >= 1 && day <= 31);
+      final from = date(row[1]);
+      final rules = monthlyDays[id] ??= [];
+      check(rules.isEmpty || rules.last.from.isBefore(from));
+      rules.add((from: from, day: day));
+    }
+  }
   return (
-    data: Ledger(services.values.toList(), payments, rates, moves),
+    data: Ledger(services.values.toList(), payments, rates, moves, monthlyDays),
     currency: currency(doc['currency']),
   );
 }

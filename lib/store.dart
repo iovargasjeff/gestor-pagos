@@ -20,10 +20,11 @@ class PaymentStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _write(Future<void> Function() mutation) async {
-    await mutation();
+  Future<T> _write<T>(Future<T> Function() mutation) async {
+    final result = await mutation();
     _snapshot = await _repository.read();
     notifyListeners();
+    return result;
   }
 
   Future<void> select(String code) => _write(() => _repository.select(code));
@@ -36,6 +37,18 @@ class PaymentStore extends ChangeNotifier {
     }
     return _write(() => _repository.reschedule(c, day));
   }
+
+  Future<MonthlyDateEdit?> rescheduleMonthly(Charge c, DateTime date) {
+    if (!c.canChangeMonthlyDayOn(date) ||
+        date.year < 1900 ||
+        date.year > 2200) {
+      throw ArgumentError('Fecha mensual no válida');
+    }
+    return _write(() => _repository.rescheduleMonthly(c, dateOnly(date)));
+  }
+
+  Future<bool> undoMonthlyDate(MonthlyDateEdit edit) =>
+      _write(() => _repository.undoMonthlyDate(edit));
 
   Future<void> changeRate(Charge c, int? amount) =>
       _write(() => _repository.changeRate(c, amount));
