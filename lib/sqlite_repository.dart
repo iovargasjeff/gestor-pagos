@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -67,7 +69,16 @@ class SqlitePaymentRepository implements PaymentRepository {
   static Future<SqlitePaymentRepository> open({
     DatabaseFactory? factory,
     String? path,
+    bool singleInstance = true,
   }) async {
+    if (factory == null && Platform.isAndroid) {
+      // Sqflite comparte el ejecutor entre motores. Con un solo hilo, una
+      // conexión que espere un bloqueo puede impedir que la otra lo libere.
+      // ignore: deprecated_member_use
+      final options = SqfliteOptions()..androidThreadCount = 2;
+      // ignore: deprecated_member_use
+      await Sqflite.devSetOptions(options);
+    }
     final engine = factory ?? databaseFactory;
     final file =
         path ?? p.join(await engine.getDatabasesPath(), 'pagos.sqlite');
@@ -75,6 +86,7 @@ class SqlitePaymentRepository implements PaymentRepository {
       file,
       options: OpenDatabaseOptions(
         version: 4,
+        singleInstance: singleInstance,
         onUpgrade: _upgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, version) async {

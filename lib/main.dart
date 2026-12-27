@@ -11,7 +11,10 @@ import 'dart:io';
 Future<void> backgroundPayments() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    final store = await openPaymentStore();
+    // El motor de los widgets abre su propia conexión y lee una copia en memoria.
+    // Así no recupera ni cierra una transacción del motor de la pantalla.
+    final store = await openPaymentStore(singleInstance: false);
+    await store.close();
     await publish(store, background: true);
   } catch (_) {
     await device.invokeMethod('failed');

@@ -1,7 +1,7 @@
 name: gestor_pagos
 description: Calendario local de suscripciones, servicios y pagos.
 publish_to: 'none'
-version: 0.2.6+12
+version: 0.2.8+16
 
 environment:
   sdk: ^3.9.2

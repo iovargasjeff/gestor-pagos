@@ -25,6 +25,33 @@ void main() {
   );
 
   test(
+    'Cerrar la lectura de los widgets deja abierta la conexión del calendario',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('pagos_background');
+      final path = '${dir.path}/pagos.sqlite';
+      final foreground = await openPaymentStore(
+        factory: databaseFactoryFfi,
+        path: path,
+      );
+      addTearDown(() async {
+        await foreground.close();
+        await dir.delete(recursive: true);
+      });
+      await foreground.add(service(Period.monthly), firstAmount: 3100);
+      final background = await openPaymentStore(
+        factory: databaseFactoryFfi,
+        path: path,
+        singleInstance: false,
+      );
+      await background.close();
+      final original = foreground.data.month(jan, 'PEN').single;
+      expect(background.data.month(jan, 'PEN').single.key, original.key);
+      await foreground.rescheduleMonthly(original, DateTime(2028, 1, 20));
+      expect(foreground.data.month(feb, 'PEN').single.date.day, 20);
+    },
+  );
+
+  test(
     'SQLite v2 conserva el historial y distingue dos recibos del mismo día',
     () async {
       final dir = await Directory.systemTemp.createTemp('pagos_fecha');
