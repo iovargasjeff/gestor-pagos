@@ -90,6 +90,7 @@ void main() {
     WidgetTester t, {
     Size size = const Size(390, 848),
     String? scene = 'A0',
+    bool settle = true,
   }) async {
     today = DateTime(2026, 12, 17);
     t.view.devicePixelRatio = 1;
@@ -107,20 +108,60 @@ void main() {
         child: PaymentsApp(store: db, today: today),
       ),
     );
-    await t.pumpAndSettle();
+    if (settle) await t.pumpAndSettle();
   }
 
   Future<void> capture(WidgetTester t, String name) async {
-    if (!const bool.fromEnvironment('CAPTURE')) return;
+    if (!const bool.fromEnvironment('CAPTURE') && !name.startsWith('frames/')) {
+      return;
+    }
     final box = t.renderObject<RenderRepaintBoundary>(
       find.byKey(const Key('preview')),
     );
     await t.runAsync(() async {
       final im = await box.toImage(pixelRatio: 2);
       final png = await im.toByteData(format: ui.ImageByteFormat.png);
-      await Directory('artifacts').create(recursive: true);
-      await File('artifacts/$name.png').writeAsBytes(png!.buffer.asUint8List());
+      final file = File('artifacts/$name.png');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(png!.buffer.asUint8List());
       im.dispose();
+    });
+  }
+
+  if (const bool.fromEnvironment('RECORD')) {
+    var frame = 0;
+    Future<void> play(WidgetTester t, int count) async {
+      for (int i = 0; i < count; i++) {
+        await t.pump(const Duration(microseconds: 33333));
+        await capture(t, 'frames/${(frame++).toString().padLeft(4, "0")}');
+      }
+    }
+
+    screenTest('Vídeo 1 · Bienvenida', (t) async {
+      await load(t, scene: null, settle: false);
+      await play(t, 84);
+      await t.tap(find.text('Poner en orden'));
+      await play(t, 65);
+    });
+    screenTest('Vídeo 2 · Calendario', (t) async {
+      await load(t);
+      await play(t, 24);
+      for (final label in ['Mes siguiente', 'Mes anterior']) {
+        await t.tap(find.byTooltip(label));
+        await play(t, 64);
+      }
+    });
+    screenTest('Vídeo 3 · Grupo y alta', (t) async {
+      await load(t, scene: 'B0');
+      await play(t, 20);
+      await t.tap(find.text('24').first);
+      await play(t, 62);
+      await t.tapAt(const Offset(25, 60));
+      await play(t, 26);
+      await t.tap(find.byTooltip('Añadir pago'));
+      await play(t, 39);
+      await t.tap(find.text('Apple Music').first);
+      await play(t, 35);
     });
   }
 

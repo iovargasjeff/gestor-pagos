@@ -1,0 +1,47 @@
+# Gestor de pagos
+
+Calendario de suscripciones y recibos en español para Android e iOS. Los pagos se registran manualmente en SQLite. La app funciona sin conexión, sin cuenta y sin acceso a bancos.
+
+[Ver el recorrido de 16 segundos](docs/capturas/recorrido.mp4) · [Galería y validación](docs/validacion.md) · [Requerimientos](docs/requerimientos.md) · [Arquitectura](docs/arquitectura.md) · [Fases](docs/fases.md) · [Fuentes de los SVG](docs/recursos.md)
+
+<p>
+  <img src="docs/capturas/bienvenida.png" width="30%" alt="Fichas de ejemplo al abrir la aplicación">
+  <img src="docs/capturas/inicio.png" width="30%" alt="Saldo, calendario de diciembre y próximos pagos">
+  <img src="docs/capturas/grupo.png" width="30%" alt="Tres cargos del día 24 desglosados en una tarjeta">
+</p>
+
+## Primera prueba
+
+1. Pulsa **Poner en orden** para ver cómo se distribuyen las once fichas en el calendario. Los importes de esa presentación son ilustrativos. **Omitir** abre la agenda vacía.
+2. Elige **Añadir mi primer pago** para comenzar con tus propios datos o **Usar datos de ejemplo** para guardar los once servicios de la demostración. Puedes quitar los ejemplos desde el engranaje sin borrar los pagos personales.
+3. Usa **+** o toca un día libre para añadir una suscripción, un recibo o un pago personalizado. Elige soles o dólares y una frecuencia única, semanal, mensual o anual. El selector de moneda del engranaje cambia qué pagos se muestran.
+4. Toca un vencimiento para modificar solo su importe o marcarlo pagado. Si coinciden varios en un día, toca la ficha agrupada para desglosarlos. Mantén pulsado un icono individual del calendario para arrastrarlo a Pausar, Cancelar o Eliminar.
+5. Abre **Estadísticas** desde el engranaje o el botón de barras en pantalla ancha. Toca un mes en el gráfico para consultar su detalle.
+
+Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobrando hasta que gestiones la baja con él. La versión de prueba todavía carece de avisos, exportación y restauración. Si desinstalas la app puedes perder tus datos.
+
+## Desarrollo
+
+La versión 0.1.0 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
+
+```sh
+flutter pub get
+dart analyze
+flutter test
+flutter run
+```
+
+Para construir un APK de prueba para Android de 64 bits, configura el SDK de Android y un JDK compatible con Gradle. La configuración actual de release utiliza la clave local de depuración. Para distribuir en tiendas se requiere configurar la firma de publicación.
+
+```sh
+flutter build apk --release --target-platform android-arm64
+```
+
+## Estructura
+
+- [lib/domain.dart](lib/domain.dart) calcula fechas, grupos y totales con importes en céntimos.
+- [lib/store.dart](lib/store.dart) guarda servicios, excepciones y preferencias mediante sqflite.
+- [lib/home.dart](lib/home.dart), [lib/calendar.dart](lib/calendar.dart) y [lib/group.dart](lib/group.dart) coordinan la navegación y dibujan la hoja y el panel de cada día.
+- [lib/editor.dart](lib/editor.dart), [lib/actions.dart](lib/actions.dart) y [lib/insights.dart](lib/insights.dart) gestionan altas, cambios y gráficos.
+- [test/fixtures](test/fixtures) reúne los datos de prueba de las tres referencias. El visor y las capturas originales de la skill gestor-pagos-ui se conservan localmente y no son dependencias del proyecto.
+

@@ -29,3 +29,5 @@ Los logotipos identifican servicios dentro del catálogo. Se conservan en SVG lo
 El monograma D+ es una interpretación propia del distintivo breve del video. El SVG completo de Disney+ se consultó como referencia. Prime usa la primera palabra de Prime Video. El búho verde se interpretó como Duolingo. Las versiones de marca pueden diferir de las del video.
 
 [Inter variable](https://github.com/google/fonts/tree/main/ofl/inter) se distribuye con [OFL](../assets/fonts/OFL.txt).
+
+Los [19 pictogramas](../assets/controls) provienen de la skill local gestor-pagos-ui. Los servicios domésticos usan pictogramas de Material. El [icono de lanzamiento](../assets/launcher.svg) es un diseño propio que recoge las anillas del calendario y la marca de pago. Las versiones rasterizadas para cada densidad se incluyen en los proyectos Android e iOS.

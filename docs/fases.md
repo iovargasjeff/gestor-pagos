@@ -13,3 +13,9 @@ Cada etapa deja un cambio revisable en Git. La columna de salida describe cómo 
 | 6 | Preparación de lanzamiento | Avisos locales, respaldo y restauración, accesibilidad, mediciones en teléfonos Android e iOS y firma de distribución |
 
 Una cuenta opcional y sincronización requerirían una decisión posterior. No son dependencias de las fases anteriores.
+
+## Avance de la versión 0.1.0
+
+Las fases 0 a 5 cuentan con una primera implementación y [pruebas reproducibles](validacion.md). Se compiló el APK de prueba para Android ARM64. La siguiente revisión visual debe comparar el giro en meses de distinta altura, la entrada y salida de las tarjetas de arrastre, la tipografía y las marcas con un dispositivo físico.
+
+La fase 6 queda pendiente. Antes de usar la app como único registro de vencimientos se deben implementar el respaldo, la restauración y los avisos locales. La distribución requiere probar Android e iOS y preparar las firmas de publicación.
