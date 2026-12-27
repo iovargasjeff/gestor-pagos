@@ -85,35 +85,17 @@ Future<void> publish(PaymentStore store, {bool background = false}) async {
     if (plan != null) {
       try {
         final months = (plan['months'] as List).cast<int>();
-        final previous = plan['turnFrom'] as int?;
-        final cards = await renderCards(
-          store.data,
-          store.currency,
-          dateOnly(DateTime.now()),
-          months: {...months, ?previous},
-          includeAgenda: plan['agenda'] as bool,
+        // The Android host can turn directly between the prepared pages.
+        result['pageVersion'] = plan['pageVersion'] as String;
+        result.addAll(
+          await renderCards(
+            store.data,
+            store.currency,
+            dateOnly(DateTime.now()),
+            months: months,
+            includeAgenda: plan['agenda'] as bool,
+          ),
         );
-        if (previous != null && months.length == 1) {
-          final old = cards.remove('calendar:$previous');
-          final target = months.single;
-          final next = cards['calendar:$target'];
-          if (old != null && next != null) {
-            try {
-              await animateWidgetPage(old, next, target < previous, (
-                pixels,
-              ) async {
-                return await device.invokeMethod<bool>('turnFrame', {
-                      'month': target,
-                      'pixels': pixels,
-                    }) ??
-                    false;
-              });
-            } catch (_) {
-              // An interrupted transition must not suppress the final page.
-            }
-          }
-        }
-        result.addAll(cards);
       } catch (_) {
         // Un fallo gráfico no debe impedir la entrega de un aviso.
       }

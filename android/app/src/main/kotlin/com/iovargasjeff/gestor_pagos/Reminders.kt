@@ -63,15 +63,11 @@ class ReminderReceiver:BroadcastReceiver(){
   if (isCalendarMove(intent)) {
    val id = changeMonth(c, intent) ?: return
    val pending = goAsync()
-   // Group quick taps before opening SQLite, preserving each step.
-   val previous = queued.put(id, pending)
-   previous?.finish()
-   Handler(Looper.getMainLooper()).postDelayed({
-    if (queued[id] === pending) {
-     queued.remove(id)
-     runBackground(c, action, pending, id)
-    }
-   }, 90)
+   CalendarPages.move(c, id, { plan, release ->
+    runBackground(c, null, null, id, plan, release)
+   }) { refresh ->
+    if (refresh) runBackground(c, action, pending, id) else pending.finish()
+   }
    return
   }
   initChannel(c)
@@ -80,39 +76,44 @@ class ReminderReceiver:BroadcastReceiver(){
   runBackground(c, action, goAsync(), null)
  }
 
- private companion object {
-  val queued = mutableMapOf<Int, PendingResult>()
- }
-
- private fun runBackground(c: Context, action: String?, pending: PendingResult, widgetId: Int?) {
+ private fun runBackground(
+  c: Context, action: String?, pending: PendingResult?, widgetId: Int?,
+  prefetch: Map<String, Any>? = null, release: () -> Unit = {}
+ ) {
   val engine=FlutterEngine(c)
   val handler=Handler(Looper.getMainLooper())
   var done=false
-  val finish=Runnable{if(!done){done=true;engine.destroy();pending.finish()}}
+  val finish = Runnable {
+   if (!done) {
+    done = true
+    handler.removeCallbacksAndMessages(null)
+    engine.destroy()
+    pending?.finish()
+    release()
+   }
+  }
   handler.postDelayed(finish,8500)
   MethodChannel(engine.dartExecutor.binaryMessenger,CHANNEL).setMethodCallHandler {call,r->
    when(call.method){
-    "widgetPlan"->r.success(widgetPlan(c, widgetId))
-    "turnFrame" -> {
-     try {
-      r.success(widgetId != null && turnFrame(c, widgetId,
-       call.argument<Int>("month")!!, call.argument<ByteArray>("pixels")!!))
-     } catch (_: RuntimeException) {
-      // Some launchers decline partial updates. Still publish the final view.
-      r.success(false)
-     }
-    }
+    "widgetPlan"->r.success(prefetch ?: widgetPlan(c, widgetId))
     "days"->r.success(c.options().getInt("days",1))
     "deliver","failed"->{
-     try{
-      if(call.method=="deliver"){
-       render(c,call.arguments as Map<*,*>,widgetId)
+     r.success(null)
+     if (call.method == "failed") {
+      handler.post(finish)
+     } else if (prefetch != null) {
+      CalendarPages.publish(c, call.arguments as Map<*, *>, widgetId, intArrayOf()) { handler.post(finish) }
+     } else {
+      try {
        if(action=="test")notify(c,"Aviso de prueba",listOf("Los recordatorios de pagos funcionan en este celular."))
        if(action=="due"&&c.options().getBoolean("enabled",false))
         notify(c,call.argument<String>("title")!!,call.argument<List<*>>("alerts")!!)
+       render(c, call.arguments as Map<*, *>, widgetId) { handler.post(finish) }
+      } catch (e: RuntimeException) {
+       android.util.Log.w("CalendarPages", "Background refresh failed", e)
+       handler.post(finish)
       }
-      r.success(null)
-     }finally{handler.post(finish)}
+     }
     }
     else->r.notImplemented()
    }

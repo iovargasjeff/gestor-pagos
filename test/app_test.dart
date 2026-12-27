@@ -436,6 +436,38 @@ void main() {
     await t.pump(const Duration(seconds: 5));
     await t.pumpAndSettle();
   });
+  screenTest(
+    'El canal entrega páginas preparadas sin enviar cuadros de animación',
+    (t) async {
+      await load(t, scene: 'C854');
+      final messenger = t.binding.defaultBinaryMessenger;
+      final methods = <String>[];
+      final march = 2027 * 12 + 2;
+      Map? delivered;
+      messenger.setMockMethodCallHandler(device, (call) async {
+        methods.add(call.method);
+        if (call.method == 'days') return 1;
+        if (call.method == 'widgetPlan') {
+          return {
+            'months': [for (int i = -2; i <= 2; i++) march + i],
+            'agenda': false,
+            'pageVersion': 'test-24',
+          };
+        }
+        if (call.method == 'deliver') delivered = call.arguments as Map;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(device, null));
+      await t.runAsync(() => publish(db, background: true));
+      expect(methods, ['days', 'widgetPlan', 'deliver']);
+      expect(delivered?['pageVersion'], 'test-24');
+      for (int i = -2; i <= 2; i++) {
+        expect(delivered?['calendar:${march + i}'], isA<Uint8List>());
+      }
+      expect(delivered!.containsKey('agenda'), isFalse);
+    },
+  );
+
   screenTest('Render de widgets de inicio con marcas', (t) async {
     await load(t, scene: 'C854');
     await t.runAsync(() async {
