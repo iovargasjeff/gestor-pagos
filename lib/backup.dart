@@ -3,7 +3,7 @@ import 'domain.dart';
 import 'repository.dart';
 
 String backup(Ledger data, String currency) => jsonEncode({
-  'format': 'gestor-pagos/1',
+  'format': data.moves.isEmpty ? 'gestor-pagos/1' : 'gestor-pagos/2',
   'created': DateTime.now().toUtc().toIso8601String(),
   'currency': currency,
   'services': [
@@ -25,6 +25,11 @@ String backup(Ledger data, String currency) => jsonEncode({
     for (final e in data.payments.entries)
       [e.key.$1, e.key.$2, e.value.price, e.value.paid],
   ],
+  if (data.moves.isNotEmpty)
+    'moves': [
+      for (final e in data.moves.entries)
+        [e.key.$1, e.key.$2, keyDate(e.value)],
+    ],
   'rates': [
     for (final e in data.rates.entries)
       for (final r in e.value) [e.key, keyDate(r.from), r.amount],
@@ -37,7 +42,8 @@ PaymentSnapshot parseBackup(String raw) {
     if (!ok) throw const FormatException('Copia inválida');
   }
 
-  check(doc['format'] == 'gestor-pagos/1');
+  final hasMoves = doc['format'] == 'gestor-pagos/2';
+  check(hasMoves || doc['format'] == 'gestor-pagos/1');
   String currency(String c) {
     check(currencies.contains(c));
     return c;
@@ -81,7 +87,7 @@ PaymentSnapshot parseBackup(String raw) {
   final rates = <int, List<Rate>>{};
   void valid(int id, String d) {
     final day = date(d);
-    check(services[id]!.dates(day).contains(day));
+    check(services[id]?.dates(day).contains(day) ?? false);
   }
 
   for (final r in doc['payments'] as List) {
@@ -97,8 +103,25 @@ PaymentSnapshot parseBackup(String raw) {
     check(list.isEmpty || list.last.from.isBefore(from));
     list.add((from: from, amount: r[2] == null ? null : amount(r[2])));
   }
+  final moves = <ChargeKey, DateTime>{};
+  if (hasMoves) {
+    check(doc['moves'] is List);
+    for (final r in doc['moves'] as List) {
+      check(
+        r is List &&
+            r.length == 3 &&
+            r[0] is int &&
+            r[1] is String &&
+            r[2] is String,
+      );
+      valid(r[0], r[1]);
+      final ChargeKey key = (r[0], r[1]);
+      check(!moves.containsKey(key) && r[1] != r[2]);
+      moves[key] = date(r[2]);
+    }
+  }
   return (
-    data: Ledger(services.values.toList(), payments, rates),
+    data: Ledger(services.values.toList(), payments, rates, moves),
     currency: currency(doc['currency']),
   );
 }

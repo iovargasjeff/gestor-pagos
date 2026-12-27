@@ -10,7 +10,15 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
-## Android 0.2.4
+[Descargar el APK firmado](https://github.com/iovargasjeff/gestor-pagos/releases/latest) · [Publicación automática y migración desde la versión USB](docs/publicaciones.md)
+
+## Cambiar un vencimiento en la versión 0.2.5
+
+- Mantén pulsado un icono individual y suéltalo sobre el nuevo día. El calendario resalta el destino. Puedes soltarlo en un día que ya tenga pagos.
+- Para elegir otro mes o año, arrastra el icono a **Fecha** y pulsa **Confirmar fecha** en el selector. También puedes tocar un pago y elegir **Editar fecha**.
+- Si hay varios pagos el mismo día, abre el grupo y selecciona uno. Se conserva el importe, el estado de pago y la programación de los demás vencimientos. **Deshacer** revierte el último movimiento.
+
+## Android
 
 En **Ajustes → Avisos de vencimiento**, elige de 0 a 30 días de anticipación y una hora local. Activa el interruptor y pulsa **Guardar**. Los avisos agrupan pagos pendientes de ambas monedas, incluso si aún no tienen importe. La prueba se programa por separado. Android puede retrasar la entrega si el permiso de alarmas exactas está desactivado. Al forzar la detención de la app hay que volver a abrirla.
 
@@ -53,11 +61,11 @@ Los recibos sin monto aparecen como **Por definir**. Se cuentan aparte hasta que
 4. Cada vencimiento tiene su propia fila. Tócala para modificar el importe o registrar el pago. Si coinciden varios en un día, toca el grupo en el calendario para desglosarlo. Mantén pulsado un icono individual del calendario para arrastrarlo a Pausar, Cancelar o Eliminar.
 5. Abre **Estadísticas** desde el engranaje o el botón de barras en pantalla ancha. Toca un mes en el gráfico para consultar su detalle.
 
-Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobrando hasta que gestiones la baja con él. La versión de prueba todavía carece de avisos, exportación y restauración. Si desinstalas la app puedes perder tus datos.
+Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobrando hasta que gestiones la baja con él. Si desinstalas la app puedes perder tus datos.
 
 ## Desarrollo
 
-La versión 0.1.3 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
+La versión 0.2.5 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
 
 ```sh
 flutter pub get
@@ -66,7 +74,7 @@ flutter test
 flutter run
 ```
 
-Para construir un APK de prueba para Android de 64 bits, configura el SDK de Android y un JDK compatible con Gradle. La configuración actual de release utiliza la clave local de depuración. Para distribuir en tiendas se requiere configurar la firma de publicación.
+Para construir un APK de prueba para Android de 64 bits, configura el SDK de Android y un JDK compatible con Gradle. La compilación local utiliza la firma de depuración. GitHub Actions publica el APK universal firmado de **Mis pagos** al fusionar un PR en `main`.
 
 ```sh
 flutter build apk --release --target-platform android-arm64

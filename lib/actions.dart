@@ -1,18 +1,21 @@
 import 'controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'date_sheet.dart';
 import 'design.dart';
 import 'domain.dart';
 import 'store.dart';
 
-enum Change { pay, price, rate, pause, cancel, delete }
+enum Change { pay, date, price, rate, pause, cancel, delete }
 
 Future<void> updateCharge(
   BuildContext context,
   PaymentStore store,
-  Charge c, [
+  Charge c, {
   Change? action,
-]) async {
+  DateTime? destination,
+  required ValueChanged<DateTime> onMoved,
+}) async {
   final s = c.service;
   action ??= await panel<Change>(
     context,
@@ -56,6 +59,17 @@ Future<void> updateCharge(
         ),
         const SizedBox(height: 20),
         CardRows([
+          OptionRow(
+            'Editar fecha',
+            leading: const Glyph('calendario'),
+            caption: c.scheduled != c.date
+                ? 'Fecha original · ${DateFormat.yMMMd("es").format(c.scheduled)}'
+                : s.period == Period.once
+                ? null
+                : 'Solo cambia este vencimiento',
+            trailing: const Glyph('siguiente', size: 16, color: secondary),
+            onTap: () => Navigator.pop(ctx, Change.date),
+          ),
           if (c.amount != null)
             OptionRow(
               'Editar importe de este pago',
@@ -110,6 +124,38 @@ Future<void> updateCharge(
         await store.record(c, paid: !c.paid);
         notice = c.paid ? 'Pago pendiente' : 'Pago registrado';
         undo = () => store.record(c, paid: c.paid);
+      case Change.date:
+        final date =
+            destination ??
+            await pickDate(
+              context,
+              initialDate: c.date,
+              firstDate: DateTime(1900),
+              lastDate: DateTime(2200, 12, 31),
+              helpText: 'Editar fecha',
+            );
+        if (date == null || date == c.date || !context.mounted) return;
+        await store.reschedule(c, date);
+        if (!context.mounted) return;
+        onMoved(date);
+        notice = '${s.name} · ${DateFormat.yMMMd("es").format(date)}';
+        undo = () async {
+          // Un aviso anterior no debe revertir un segundo cambio de fecha.
+          if ((store.data.moves[c.key] ?? c.scheduled) != date ||
+              !store.data.services.any((service) => service.id == s.id)) {
+            return;
+          }
+          try {
+            await store.reschedule(c, c.date);
+            if (context.mounted) onMoved(c.date);
+          } catch (_) {
+            if (context.mounted) {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('No se pudo deshacer el cambio.')),
+              );
+            }
+          }
+        };
       case Change.price:
         final amount = await panel<int>(context, (_) => _Price(c.amount));
         if (amount == null) return;
@@ -241,7 +287,7 @@ class _PriceState extends State<_Price> {
       Text(
         widget.rate == null
             ? 'Solo cambia este recibo.'
-            : 'Desde el ${DateFormat.yMMMMd("es").format(widget.rate!.date)}, ${variable ? "ingresarás el monto de cada recibo" : "se repetirá este monto"}. Se conservan los importes ya registrados.',
+            : 'Desde el ${DateFormat.yMMMMd("es").format(widget.rate!.scheduled)}, ${variable ? "ingresarás el monto de cada recibo" : "se repetirá este monto"}. Se conservan los importes ya registrados.',
         textAlign: TextAlign.center,
         style: type(14, color: secondary),
       ),
@@ -272,112 +318,153 @@ class Targets extends StatelessWidget {
   final Charge item;
   final ValueNotifier<Change?> zone;
   final ValueChanged<Change> commit;
-  const Targets(this.item, this.zone, this.commit, {super.key});
+  final ValueNotifier<DateTime?> hoverDay;
+  const Targets(this.item, this.zone, this.hoverDay, this.commit, {super.key});
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(0, 24, 0, 30),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.white10, Colors.white, Colors.white],
-          stops: [0, .24, 1],
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 730;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(8, compact ? 6 : 24, 8, compact ? 10 : 28),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white10, Colors.white, Colors.white],
+            stops: [0, .24, 1],
+          ),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ValueListenableBuilder(
-            valueListenable: zone,
-            builder: (_, change, _) => Column(
-              children: [
-                Text(
-                  switch (change) {
-                    Change.cancel => 'Cancelar ${item.service.name} en la app',
-                    Change.delete => 'Eliminar ${item.service.name}',
-                    Change.pause => 'Pausar ${item.service.name}',
-                    _ => 'Suelta el icono sobre una acción',
-                  },
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type(15, weight: w6),
-                ),
-                Text(switch (change) {
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([zone, hoverDay]),
+              builder: (_, _) {
+                final day = hoverDay.value;
+                final title = switch (zone.value) {
+                  Change.date => 'Editar fecha de ${item.service.name}',
+                  Change.cancel => 'Cancelar ${item.service.name} en la app',
+                  Change.delete => 'Eliminar ${item.service.name}',
+                  Change.pause => 'Pausar ${item.service.name}',
+                  _ when day != null =>
+                    'Mover al ${DateFormat.yMMMMd("es").format(day)}',
+                  _ => 'Suelta el icono en un día o una acción',
+                };
+                final hint = switch (zone.value) {
                   Change.cancel ||
                   Change.pause => 'Se conservan los pagos anteriores',
                   Change.delete => 'Se pedirá confirmación',
+                  Change.date => 'Elige otro día, mes o año',
+                  _ when day != null && item.service.period != Period.once =>
+                    'Solo cambia este vencimiento',
                   _ => ' ',
-                }, style: type(13, color: secondary)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (final (i, entry) in const [
-                (Change.pause, Icons.pause_rounded, 'Pausar'),
-                (Change.cancel, Icons.close_rounded, 'Cancelar'),
-                (Change.delete, Icons.delete_outline, 'Eliminar'),
-              ].indexed)
-                DragTarget<Charge>(
-                  onWillAcceptWithDetails: (_) {
-                    zone.value = entry.$1;
-                    return true;
-                  },
-                  onLeave: (_) {
-                    if (zone.value == entry.$1) zone.value = null;
-                  },
-                  onAcceptWithDetails: (_) => commit(entry.$1),
-                  builder: (ctx, candidates, _) {
-                    final active = candidates.isNotEmpty;
-                    final color = active
-                        ? Colors.white
-                        : i == 2
-                        ? danger
-                        : ink;
-                    return Transform.rotate(
-                      angle: active ? 0 : (i - 1) * .30,
-                      child: AnimatedContainer(
-                        duration: motion(ctx, 160),
-                        width: MediaQuery.sizeOf(ctx).width < 310 ? 67 : 80,
-                        height: 90,
-                        margin: EdgeInsets.fromLTRB(
-                          6,
-                          active ? 0 : 12,
-                          6,
-                          active ? 12 : 0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active ? ink : Colors.white,
-                          border: Border.all(color: line),
-                          boxShadow: const [panelShadow],
-                          borderRadius: BorderRadius.circular(19),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            active
-                                ? Mark(item.service.brand, sticker: true)
-                                : Icon(entry.$2, color: color),
-                            const SizedBox(height: 10),
-                            Text(
-                              entry.$3,
-                              style: type(12, color: color, weight: w6),
-                            ),
-                          ],
-                        ),
+                };
+                return Column(
+                  children: [
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type(15, weight: w6),
+                    ),
+                    if (!compact)
+                      Text(
+                        hint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type(13, color: secondary),
                       ),
-                    );
-                  },
-                ),
-            ],
-          ),
-        ],
+                  ],
+                );
+              },
+            ),
+            SizedBox(height: compact ? 9 : 20),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, entry) in const [
+                    (Change.date, 'calendario', 'Fecha'),
+                    (Change.pause, 'pausa', 'Pausar'),
+                    (Change.cancel, 'cerrar', 'Cancelar'),
+                    (Change.delete, 'eliminar', 'Eliminar'),
+                  ].indexed)
+                    DragTarget<Charge>(
+                      onWillAcceptWithDetails: (_) {
+                        zone.value = entry.$1;
+                        return true;
+                      },
+                      onLeave: (_) {
+                        if (zone.value == entry.$1) zone.value = null;
+                      },
+                      onAcceptWithDetails: (_) => commit(entry.$1),
+                      builder: (ctx, candidates, _) {
+                        final active = candidates.isNotEmpty;
+                        final color = active
+                            ? Colors.white
+                            : entry.$1 == Change.delete
+                            ? danger
+                            : ink;
+                        return Transform.rotate(
+                          angle: active ? 0 : (i - 1.5) * .18,
+                          child: AnimatedContainer(
+                            duration: motion(ctx, 160),
+                            width: 79,
+                            height: compact ? 76 : 90,
+                            margin: EdgeInsets.fromLTRB(
+                              6,
+                              active ? 0 : 12,
+                              6,
+                              active ? 12 : 0,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active ? ink : Colors.white,
+                              border: Border.all(color: line),
+                              boxShadow: const [panelShadow],
+                              borderRadius: BorderRadius.circular(19),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox.square(
+                                  dimension: 32,
+                                  child: Center(
+                                    child: active
+                                        ? Mark(
+                                            item.service.brand,
+                                            sticker: true,
+                                            size: 32,
+                                          )
+                                        : Glyph(
+                                            entry.$2,
+                                            color: color,
+                                            size: 24,
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    entry.$3,
+                                    style: type(12, color: color, weight: w6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

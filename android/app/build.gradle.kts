@@ -5,6 +5,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// El APK de distribución se firma en un trabajo aislado de GitHub Actions.
+val distribution = providers.environmentVariable("GESTOR_DISTRIBUTION").orNull == "true"
+
 android {
     namespace = "com.iovargasjeff.gestor_pagos"
     compileSdk = flutter.compileSdkVersion
@@ -20,8 +23,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.iovargasjeff.gestor_pagos"
+        applicationId = if (distribution) "com.iovargasjeff.gestorpagos" else "com.iovargasjeff.gestor_pagos"
+        manifestPlaceholders["appLabel"] = if (distribution) "Mis pagos" else "Gestor de pagos"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -32,9 +35,7 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (distribution) null else signingConfigs.getByName("debug")
         }
     }
 }

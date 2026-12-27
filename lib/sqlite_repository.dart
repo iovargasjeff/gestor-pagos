@@ -26,8 +26,18 @@ class SqlitePaymentRepository implements PaymentRepository {
     );
   }
 
+  static Future<void> _moves(Database db) => db.execute(
+    '''CREATE TABLE moves(
+      service INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+      due TEXT NOT NULL, destination TEXT NOT NULL, PRIMARY KEY(service,due))''',
+  );
+
   static Future<void> _upgrade(Database db, int old, int version) async {
-    if (old >= 2) return;
+    if (old < 2) await _migrateAmounts(db);
+    if (old < 3) await _moves(db);
+  }
+
+  static Future<void> _migrateAmounts(Database db) async {
     // sqflite ejecuta la migración completa en una transacción.
     // SQLite requiere reconstruir la tabla para admitir importes sin definir.
     await db.execute('ALTER TABLE payments RENAME TO payments_v1');
@@ -57,11 +67,12 @@ class SqlitePaymentRepository implements PaymentRepository {
     final db = await engine.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onUpgrade: _upgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, version) async {
           await _tables(db);
+          await _moves(db);
           await db.execute(
             'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
           );
@@ -91,13 +102,19 @@ class SqlitePaymentRepository implements PaymentRepository {
         amount: row['amount'] as int?,
       ));
     }
+    final moves = <ChargeKey, DateTime>{
+      for (final r in await tx.query('moves'))
+        (r['service'] as int, r['due'] as String): DateTime.parse(
+          r['destination'] as String,
+        ),
+    };
     final settings = await tx.query(
       'settings',
       where: 'key=?',
       whereArgs: ['currency'],
     );
     return (
-      data: Ledger(services, payments, rates),
+      data: Ledger(services, payments, rates, moves),
       currency: settings.isEmpty ? 'PEN' : settings.single['value'] as String,
     );
   });
@@ -132,10 +149,28 @@ class SqlitePaymentRepository implements PaymentRepository {
       });
 
   @override
+  Future<void> reschedule(Charge c, DateTime date) async {
+    final (id, due) = c.key;
+    if (date == c.scheduled) {
+      await _db.delete(
+        'moves',
+        where: 'service=? AND due=?',
+        whereArgs: [id, due],
+      );
+    } else {
+      await _db.insert('moves', {
+        'service': id,
+        'due': due,
+        'destination': keyDate(date),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
+  @override
   Future<void> changeRate(Charge c, int? amount) =>
       _db.transaction<void>((tx) async {
         if (c.service.period == Period.once) throw ArgumentError('Pago único');
-        final date = keyDate(c.date);
+        final date = c.key.$2;
         await tx.delete(
           'rates',
           where: 'service=? AND since>=?',
@@ -156,7 +191,7 @@ class SqlitePaymentRepository implements PaymentRepository {
         }
         await tx.insert('payments', {
           'service': c.service.id,
-          'due': keyDate(c.date),
+          'due': c.key.$2,
           'amount': amount ?? c.amount,
           'paid': (paid ?? c.paid) ? 1 : 0,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
@@ -191,7 +226,7 @@ class SqlitePaymentRepository implements PaymentRepository {
       if (c.paid) {
         await tx.insert('payments', {
           'service': id,
-          'due': keyDate(c.date),
+          'due': c.key.$2,
           'amount': c.amount,
           'paid': 1,
         });
@@ -212,6 +247,13 @@ class SqlitePaymentRepository implements PaymentRepository {
         'due': e.key.$2,
         'amount': e.value.price,
         'paid': e.value.paid ? 1 : 0,
+      });
+    }
+    for (final e in snapshot.data.moves.entries) {
+      await tx.insert('moves', {
+        'service': e.key.$1,
+        'due': e.key.$2,
+        'destination': keyDate(e.value),
       });
     }
     for (final e in snapshot.data.rates.entries) {

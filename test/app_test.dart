@@ -611,6 +611,113 @@ void main() {
     }
     await capture(t, 'estadisticas');
   });
+  Finder day(String date) => find.byKey(ValueKey('calendar-day-$date'));
+  Future<TestGesture> hold(WidgetTester t, String date) async {
+    final finger = await t.startGesture(t.getCenter(day(date)));
+    await t.pump(const Duration(milliseconds: 360));
+    await t.pumpAndSettle();
+    return finger;
+  }
+
+  screenTest('Fecha · soltar en un día ocupado y deshacer', (t) async {
+    await load(t);
+    final finger = await hold(t, '2026-12-18');
+    expect(find.text('Fecha'), findsOneWidget);
+    await finger.moveTo(t.getCenter(day('2026-12-21')));
+    await t.pumpAndSettle();
+    expect(find.text('Mover al 21 de diciembre de 2026'), findsOneWidget);
+    await capture(t, 'mover-dia');
+    await finger.up();
+    await t.pumpAndSettle();
+    expect(db.data.month(today, 'USD').grouped[18], isNull);
+    expect(db.data.month(today, 'USD').grouped[21], hasLength(2));
+    expect(pending(today), 5897);
+    await capture(t, 'movido');
+    await t.tap(find.text('Deshacer'));
+    await t.pumpAndSettle();
+    expect(db.data.moves, isEmpty);
+    expect(
+      db.data.month(today, 'USD').grouped[18]!.single.service.brand,
+      'spotify',
+    );
+  });
+
+  screenTest('Fecha · tarjeta, selector y salto al mes elegido', (t) async {
+    await load(t, size: const Size(320, 590));
+    final finger = await hold(t, '2026-12-28');
+    await finger.moveTo(t.getCenter(find.text('Fecha')));
+    await t.pumpAndSettle();
+    await capture(t, 'tarjeta-fecha');
+    await finger.up();
+    await t.pumpAndSettle();
+    expect(find.text('Editar fecha'), findsOneWidget);
+    await t.tap(find.byTooltip('Mes siguiente').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('date-2027-01-12')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Confirmar fecha'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmar fecha'));
+    await t.pumpAndSettle();
+    expect(day('2027-01-12'), findsOneWidget);
+    expect(
+      db.data.month(DateTime(2027, 1), 'USD').grouped[12]!.single.service.brand,
+      'netflix',
+    );
+    expect(pending(today), 4098);
+    await t.tap(find.text('Deshacer'));
+    await t.pumpAndSettle();
+    expect(day('2026-12-18'), findsOneWidget);
+    expect(pending(today), 5897);
+  });
+
+  screenTest('Fecha · tocar un grupo permite mover solo un pago', (t) async {
+    await load(t, scene: 'B0');
+    final finger = await hold(t, '2026-12-24');
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pumpAndSettle();
+    expect(find.text('Fecha'), findsNothing);
+    expect(find.text('24 de diciembre'), findsOneWidget);
+    await finger.moveBy(const Offset(65, 0));
+    await finger.up();
+    await t.pumpAndSettle();
+    expect(db.data.moves, isEmpty);
+    await t.tap(find.text('Netflix').last);
+    await t.pumpAndSettle();
+    await capture(t, 'editar-fecha');
+    await t.tap(find.text('Editar fecha'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('date-2026-12-27')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmar fecha'));
+    await t.pumpAndSettle();
+    final groups = db.data.month(today, 'USD').grouped;
+    expect(groups[24], hasLength(2));
+    expect(groups[27]!.single.service.brand, 'netflix');
+  });
+
+  screenTest('Fecha · origen, día libre y cancelación del selector', (t) async {
+    await load(t);
+    final same = await hold(t, '2026-12-02');
+    await same.up();
+    await t.pumpAndSettle();
+    expect(db.data.moves, isEmpty);
+    final cancel = await hold(t, '2026-12-02');
+    await cancel.moveTo(t.getCenter(find.text('Fecha')));
+    await t.pumpAndSettle();
+    await cancel.up();
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Cerrar').last);
+    await t.pumpAndSettle();
+    expect(db.data.moves, isEmpty);
+    final finger = await hold(t, '2026-12-02');
+    await finger.moveTo(t.getCenter(day('2026-12-08')));
+    await t.pumpAndSettle();
+    await finger.up();
+    await t.pumpAndSettle();
+    expect(db.data.month(today, 'USD').grouped[8]!.single.paid, isTrue);
+  });
+
   screenTest('C · Arrastrar Netflix a cancelar y deshacer', (t) async {
     await load(t, size: const Size(980, 680), scene: 'C854');
     final drag = await t.startGesture(t.getCenter(find.text('28').last));
