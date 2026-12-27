@@ -166,7 +166,17 @@ class _HomeState extends State<Home>
 
   void insights() => Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => Insights(store, month)),
+    PageRouteBuilder<void>(
+      transitionDuration: motion(context, 267),
+      reverseTransitionDuration: motion(context, 233),
+      pageBuilder: (_, _, _) => Insights(store, month),
+      transitionsBuilder: (_, animation, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      ),
+    ),
   );
   Future<void> settings() async {
     await showModalBottomSheet<void>(

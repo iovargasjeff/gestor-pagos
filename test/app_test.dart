@@ -216,4 +216,61 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Reactivar'), findsNothing);
   });
+  screenTest('C · Alta de Apple Music con el teclado abierto', (t) async {
+    await load(t, size: const Size(980, 680), scene: 'C854');
+    await t.tap(find.byTooltip('Añadir pago'));
+    await t.pumpAndSettle();
+    await capture(t, 'catalogo-ancho');
+    await t.tap(find.text('Apple Music').first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 135));
+    await capture(t, 'transicion-alta');
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('price')), '10.99');
+    t.view.viewInsets = const FakeViewPadding(bottom: 240);
+    addTearDown(t.view.resetViewInsets);
+    await t.pumpAndSettle();
+    final button = find.byKey(const Key('save'));
+    expect(t.getBottomRight(button).dy, lessThan(441));
+    await t.tap(button);
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(pending(today), 8694);
+    await capture(t, 'alta-confirmada');
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+  });
+  screenTest('Movimiento reducido, seis semanas, texto ampliado y rotación', (
+    t,
+  ) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    t.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await load(t, size: const Size(340, 680));
+    await t.tap(find.byTooltip('Mes anterior'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Noviembre', findRichText: true), findsWidgets);
+    expect(find.text('30'), findsWidgets);
+    t.view.physicalSize = const Size(860, 390);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hoy'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Diciembre', findRichText: true), findsWidgets);
+    expect(pending(today), 5897);
+  });
+  screenTest('Los 21 SVG de marca se pueden cargar juntos', (t) async {
+    final logos = brands.where((e) => e.icon == null);
+    expect(logos.length, 21);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Wrap(children: [for (final b in logos) Mark(b.key, size: 52)]),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(Mark), findsNWidgets(21));
+  });
 }

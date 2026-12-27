@@ -57,6 +57,10 @@ class _Editor extends StatefulWidget {
 
 class _EditorState extends State<_Editor> {
   Brand? chosen;
+  final surface = GlobalKey();
+  final lifted = ValueNotifier<Brand?>(null);
+  Offset? origin;
+  bool landed = false;
   final name = TextEditingController(),
       amount = TextEditingController(),
       search = TextEditingController();
@@ -67,13 +71,25 @@ class _EditorState extends State<_Editor> {
   String? error;
   @override
   void dispose() {
+    lifted.dispose();
     name.dispose();
     amount.dispose();
     search.dispose();
     super.dispose();
   }
 
-  void select(Brand b) {
+  void select(Brand b, [BuildContext? tile]) {
+    origin = null;
+    landed = false;
+    if (tile != null && !MediaQuery.disableAnimationsOf(context)) {
+      final box = tile.findRenderObject()! as RenderBox;
+      final parent = surface.currentContext!.findRenderObject()! as RenderBox;
+      origin = box.localToGlobal(
+        Offset(box.size.width / 2, 24),
+        ancestor: parent,
+      );
+      lifted.value = b;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       chosen = b;
@@ -82,6 +98,14 @@ class _EditorState extends State<_Editor> {
       amount.clear();
       name.text = b.key == 'personal' ? search.text : b.name;
       error = null;
+    });
+  }
+
+  void back() {
+    lifted.value = null;
+    setState(() {
+      chosen = null;
+      origin = null;
     });
   }
 
@@ -119,7 +143,7 @@ class _EditorState extends State<_Editor> {
     return PopScope<Service>(
       canPop: chosen == null && !saving,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && chosen != null && !saving) setState(() => chosen = null);
+        if (!didPop && chosen != null && !saving) back();
       },
       child: Column(
         children: [
@@ -141,7 +165,7 @@ class _EditorState extends State<_Editor> {
                             if (chosen == null) {
                               Navigator.pop(context);
                             } else {
-                              setState(() => chosen = null);
+                              back();
                             }
                           },
                   ),
@@ -150,16 +174,75 @@ class _EditorState extends State<_Editor> {
             ),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: motion(context, 270),
-              transitionBuilder: (child, a) => SlideTransition(
-                position: Tween(begin: const Offset(.65, 0), end: Offset.zero)
-                    .animate(
-                      CurvedAnimation(parent: a, curve: Curves.easeOutCubic),
+            child: Stack(
+              key: surface,
+              fit: StackFit.expand,
+              children: [
+                AnimatedSwitcher(
+                  duration: motion(context, 270),
+                  transitionBuilder: (child, a) => SlideTransition(
+                    position:
+                        Tween(
+                          begin: Offset(
+                            child.key == const ValueKey('catalog') ? -.18 : .65,
+                            0,
+                          ),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: a,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
+                    child: FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: a,
+                        curve: child.key == const ValueKey('catalog')
+                            ? const Interval(.54, 1)
+                            : const Interval(.2, .93),
+                      ),
+                      child: child,
                     ),
-                child: FadeTransition(opacity: a, child: child),
-              ),
-              child: chosen == null ? catalog() : form(chosen!),
+                  ),
+                  child: chosen == null ? catalog() : form(chosen!),
+                ),
+                if (origin != null && !landed)
+                  IgnorePointer(
+                    child: LayoutBuilder(
+                      builder: (_, constraints) =>
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: motion(context, 270),
+                            curve: Curves.easeInOutCubic,
+                            onEnd: () {
+                              if (mounted) setState(() => landed = true);
+                            },
+                            builder: (_, t, _) {
+                              final p = Offset.lerp(
+                                origin!,
+                                Offset(constraints.maxWidth / 2, 43),
+                                t,
+                              )!;
+                              final side = 48 + t * 26;
+                              return Stack(
+                                children: [
+                                  Positioned(
+                                    left: p.dx - side / 2,
+                                    top: p.dy - side / 2 - 65 * t * (1 - t),
+                                    child: Mark(
+                                      chosen!.key,
+                                      size: side,
+                                      angle: -.075 * t,
+                                      sticker: true,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -198,31 +281,40 @@ class _EditorState extends State<_Editor> {
                         for (final b in brands.take(12))
                           SizedBox(
                             width: box.maxWidth / cols,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () => select(b),
-                              child: Column(
-                                children: [
-                                  Mark(b.key, size: 48),
-                                  const SizedBox(height: 6),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
+                            child: Builder(
+                              builder: (tile) => InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () => select(b, tile),
+                                child: Column(
+                                  children: [
+                                    ValueListenableBuilder(
+                                      valueListenable: lifted,
+                                      builder: (_, target, child) => Opacity(
+                                        opacity: target == b ? 0 : 1,
+                                        child: child,
+                                      ),
+                                      child: Mark(b.key, size: 48),
                                     ),
-                                    child: Text(
-                                      b.name,
-                                      textAlign: TextAlign.center,
-                                      style: type(12.2),
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
+                                    const SizedBox(height: 6),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      child: Text(
+                                        b.name,
+                                        textAlign: TextAlign.center,
+                                        style: type(12.2),
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  ),
-                                  if (exists(b))
-                                    Text(
-                                      'Añadido',
-                                      style: type(11.5, color: secondary),
-                                    ),
-                                ],
+                                    if (exists(b))
+                                      Text(
+                                        'Añadido',
+                                        style: type(11.5, color: secondary),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -317,13 +409,19 @@ class _EditorState extends State<_Editor> {
             child: Column(
               children: [
                 const SizedBox(height: 6),
-                TweenAnimationBuilder<double>(
-                  duration: motion(context, 320),
-                  curve: Curves.easeOutBack,
-                  tween: Tween(begin: .66, end: 1),
-                  builder: (_, v, c) => Transform.scale(scale: v, child: c),
-                  child: Mark(b.key, size: 74, angle: -.075, sticker: true),
-                ),
+                if (origin != null)
+                  Opacity(
+                    opacity: landed ? 1 : 0,
+                    child: Mark(b.key, size: 74, angle: -.075, sticker: true),
+                  )
+                else
+                  TweenAnimationBuilder<double>(
+                    duration: motion(context, 320),
+                    curve: Curves.easeOutBack,
+                    tween: Tween(begin: .66, end: 1),
+                    builder: (_, v, c) => Transform.scale(scale: v, child: c),
+                    child: Mark(b.key, size: 74, angle: -.075, sticker: true),
+                  ),
                 const SizedBox(height: 7),
                 TextField(
                   key: const Key('name'),
