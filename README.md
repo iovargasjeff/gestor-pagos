@@ -10,6 +10,24 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
+## Pagos y gestos de la versión 0.1.2
+
+Desliza sobre la hoja hacia la **derecha o arriba** para avanzar un mes. Para volver, desliza hacia la **izquierda o abajo**. Las flechas siguen disponibles. Mantén pulsada una ficha individual antes de arrastrarla para gestionar el servicio.
+
+Elige la frecuencia y el tipo de monto por separado.
+
+- **Monto fijo** repite el importe de una suscripción en cada fecha.
+- **Monto variable** genera un vencimiento por período. Si introduces una cifra al crear el servicio, se guarda solo para el primer recibo. Luz y agua usan este modo de forma predeterminada.
+- **Una vez** crea un único pago y requiere un importe.
+
+Los recibos sin monto aparecen como **Por definir**. Se cuentan aparte hasta que registres el importe. Toca un recibo y pulsa **Ingresar monto**. Después puedes marcarlo pagado. Para cambiar un servicio existente, abre **Tipo de monto** desde el vencimiento a partir del que deba aplicarse la nueva regla. Se conservan los recibos que ya tienen importes registrados.
+
+<p>
+  <img src="docs/capturas/0.1.2/frecuencia.png" width="30%" alt="Opciones de frecuencia">
+  <img src="docs/capturas/0.1.2/sin-monto.png" width="30%" alt="Alta de luz con monto variable">
+  <img src="docs/capturas/0.1.2/pendiente-variable.png" width="30%" alt="Recibo por definir en la agenda">
+</p>
+
 ## Primera prueba
 
 1. Pulsa **Poner en orden** para ver cómo se distribuyen las once fichas en el calendario. Los importes de esa presentación son ilustrativos. **Omitir** abre la agenda vacía.
@@ -22,7 +40,7 @@ Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobran
 
 ## Desarrollo
 
-La versión 0.1.1 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
+La versión 0.1.2 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
 
 ```sh
 flutter pub get

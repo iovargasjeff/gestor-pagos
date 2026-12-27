@@ -16,6 +16,10 @@ Se elige sqflite para usar la implementación móvil de SQLite directamente y ev
 
 ## Persistencia
 
+El esquema SQLite 2 permite que `services.price` sea nulo cuando el monto es variable. La tabla `rates` guarda cambios de regla con fecha de efecto. Cada vencimiento usa primero el importe explícito de `payments`, luego la última regla vigente y finalmente el valor base del servicio. Una regla nueva sustituye las reglas programadas desde la fecha elegida. Los pagos registrados se conservan. El saldo y los gráficos suman los valores conocidos y muestran cuántos faltan. Un pago sin importe no se puede marcar como pagado.
+
+La migración desde el esquema 1 se ejecuta dentro de una transacción de sqflite. Copia los identificadores y las excepciones, conserva las preferencias y comprueba las claves foráneas antes de retirar las tablas anteriores. La prueba de migración vuelve a abrir el archivo y verifica historial, moneda, cambios de regla y borrado en cascada.
+
 Una serie registra id estable, nombre, marca, categoría, fecha inicial, frecuencia, moneda, importe previsto y estado. Una excepción por serie y fecha registra pago, anulación o importe específico. Congelar el importe al marcar como pagado. Una serie mensual que comenzó un día 31 se ajusta al último día válido y recupera el 31 cuando existe. Resolver fechas por calendario, nunca sumando bloques de 30 días. Evitar coma flotante en importes y mezclar monedas en el saldo.
 
 El usuario edita un borrador hasta confirmar. El repositorio guarda una sola vez y notifica el cambio después de completarse. La presentación puede retener temporalmente la imagen del mes anterior. No consultar la base en cada cuadro de animación. En una fase posterior se podría sincronizar el repositorio mediante identificadores y revisiones, conservando la experiencia sin conexión.
