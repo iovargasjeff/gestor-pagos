@@ -67,6 +67,7 @@ class SqlitePaymentRepository implements PaymentRepository {
   static Future<SqlitePaymentRepository> open({
     DatabaseFactory? factory,
     String? path,
+    bool singleInstance = true,
   }) async {
     final engine = factory ?? databaseFactory;
     final file =
@@ -75,6 +76,7 @@ class SqlitePaymentRepository implements PaymentRepository {
       file,
       options: OpenDatabaseOptions(
         version: 4,
+        singleInstance: singleInstance,
         onUpgrade: _upgrade,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, version) async {
