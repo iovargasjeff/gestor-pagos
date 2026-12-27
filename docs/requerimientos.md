@@ -5,8 +5,8 @@ Aplicación móvil en español para Android e iOS. Sirve para recordar y registr
 ## Funciones prioritarias
 
 1. Abrir sin registro, sin conexión y sin datos inventados. Ofrecer un ejemplo opcional que se pueda sustituir por datos personales.
-2. Mostrar el saldo pendiente del mes, calendario de papel, próximos vencimientos e historial pagado. Distinguir hoy, otros meses, vencidos y pagados. Navegar entre meses y volver a hoy.
-3. Crear servicios desde un catálogo de marcas o por nombre, incluyendo bancos, luz, agua, celular e internet. Admitir pagos únicos, suscripciones y recibos de importe variable. Editar un vencimiento sin cambiar el histórico. Separar totales por moneda.
+2. Mostrar el saldo pendiente del mes, calendario de papel, próximos vencimientos e historial pagado. Distinguir hoy, otros meses, vencidos y pagados. Deslizar de derecha a izquierda o hacia arriba para avanzar y al revés para volver. Mantener la altura de la hoja y la posición del saldo y la agenda al cambiar de mes. Permitir volver a hoy.
+3. Crear servicios desde un catálogo de marcas o por nombre, incluyendo bancos, luz, agua, celular e internet. Centrar el acceso al pago personalizado en el catálogo y los resultados de búsqueda. Admitir pagos únicos, suscripciones y recibos de importe variable. Editar un vencimiento sin cambiar el histórico. Separar totales por moneda.
 4. Agrupar por día en el calendario y desplegar el detalle desde la celda. En la agenda cada pago ocupa una fila independiente incluso al compartir fecha. Registrar o revertir un pago, pausar y cancelar una serie conservando pagos previos. Confirmar el borrado definitivo. Ofrecer acciones de toque además del arrastre.
 5. Consultar distribución por servicios, categorías y meses. Mantener accesibles las cantidades cuando el gráfico no admita etiquetas.
 6. Incorporar avisos locales y respaldo exportable antes de distribuir la aplicación. El acceso con cuenta y la sincronización quedan fuera del alcance actual.

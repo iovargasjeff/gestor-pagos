@@ -14,6 +14,14 @@ Cada etapa deja un cambio revisable en Git. La columna de salida describe cómo 
 
 Una cuenta opcional y sincronización requerirían una decisión posterior. No son dependencias de las fases anteriores.
 
+## Avance de la versión 0.1.3
+
+Se verificó la actualización desde 0.1.2 en un Samsung Galaxy S24. Se probaron gestos horizontales y verticales entre marzo, abril y mayo de 2027, incluido el paso de cinco a seis semanas. En los 760 fotogramas de la grabación, el encabezado de próximos pagos conservó su altura. El saldo se mantuvo a la misma altura cuando estaba visible. La hoja lo cubre brevemente durante el giro.
+
+Se revisaron el acceso al pago personalizado, el selector de fecha y las búsquedas de Canva Pro y Xbox Game Pass. La prueba física se realizó sin guardar pagos nuevos. Las capturas y la grabación se conservan fuera del repositorio.
+
+Las 21 pruebas automatizadas pasaron y el análisis estático terminó sin incidencias. La [revisión de arquitectura](arquitectura.md) documenta la separación de SQLite, el controlador y las estadísticas. El esquema sigue en la versión 2.
+
 ## Avance de la versión 0.1.1
 
 Se revisaron las fases 2 a 5 en un Samsung Galaxy S24. La [galería de la versión](revision-0.1.1.md) recoge el cambio de catálogo, los controles de pago y la adaptación del gráfico. La prueba física cubrió navegación e interacción. Aún quedan las mediciones de rendimiento y la validación en iOS.

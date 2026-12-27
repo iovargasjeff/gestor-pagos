@@ -14,6 +14,8 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
 
 Desliza el dedo **de derecha a izquierda o hacia arriba** para avanzar un mes. Para volver, desliza **de izquierda a derecha o hacia abajo**. La hoja reserva seis semanas para que el saldo y la agenda se mantengan en su sitio. Las flechas siguen disponibles. Mantén pulsada una ficha individual antes de arrastrarla para gestionar el servicio.
 
+El catálogo incluye 67 marcas con iconos locales, entre ellas Canva Pro y Xbox Game Pass. Para crear un pago personalizado, busca su nombre o pulsa **Crear pago personalizado** al inicio de la lista de servicios.
+
 Elige la frecuencia y el tipo de monto por separado.
 
 - **Monto fijo** repite el importe de una suscripción en cada fecha.
