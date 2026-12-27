@@ -200,47 +200,63 @@ class ChoicePill<T> extends StatelessWidget {
     required this.hint,
   });
   @override
-  Widget build(BuildContext context) => PopupMenuButton<T>(
-    tooltip: hint,
-    onSelected: onSelected,
-    color: Colors.white,
-    surfaceTintColor: Colors.transparent,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(21),
-      side: const BorderSide(color: line, width: .7),
-    ),
-    offset: const Offset(0, 7),
-    position: PopupMenuPosition.under,
-    elevation: 9,
-    shadowColor: const Color(0x40000000),
-    constraints: const BoxConstraints(minWidth: 172, maxWidth: 236),
-    menuPadding: const EdgeInsets.symmetric(vertical: 5, horizontal: 5),
-    itemBuilder: (context) => [
-      for (final entry in options.entries)
-        PopupMenuItem<T>(
-          value: entry.key,
-          padding: EdgeInsets.zero,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-            decoration: BoxDecoration(
-              color: entry.key == value ? chip : Colors.transparent,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    entry.value,
-                    style: type(14, weight: entry.key == value ? w6 : w5),
-                  ),
-                ),
-                if (value == entry.key) const Glyph('check', size: 16),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    shape: const StadiumBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: Theme(
+      data: Theme.of(context).copyWith(
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: Colors.transparent,
+      ),
+      child: PopupMenuButton<T>(
+        borderRadius: BorderRadius.circular(32),
+        clipBehavior: Clip.antiAlias,
+        tooltip: hint,
+        onSelected: onSelected,
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(21),
+          side: const BorderSide(color: line, width: .7),
         ),
-    ],
-    child: Pill(options[value]!),
+        offset: const Offset(0, 7),
+        position: PopupMenuPosition.under,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        constraints: const BoxConstraints(minWidth: 172, maxWidth: 236),
+        menuPadding: const EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+        itemBuilder: (context) => [
+          for (final entry in options.entries)
+            PopupMenuItem<T>(
+              value: entry.key,
+              padding: EdgeInsets.zero,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: entry.key == value ? chip : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        entry.value,
+                        style: type(14, weight: entry.key == value ? w6 : w5),
+                      ),
+                    ),
+                    if (value == entry.key) const Glyph('check', size: 16),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        child: Pill(options[value]!),
+      ),
+    ),
   );
 }
 
@@ -271,13 +287,6 @@ class Segments extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x11000000),
-                        blurRadius: 5,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
                   ),
                 ),
               ),
