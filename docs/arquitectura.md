@@ -41,7 +41,11 @@ El canal local `pagos/device` conecta Flutter con AlarmManager, las notificacion
 
 El formato JSON `gestor-pagos/1` se valida antes de pedir confirmación. La restauración reemplaza servicios, excepciones, tarifas y moneda dentro de una transacción SQLite. Ninguna clave del archivo se interpreta como SQL. El selector de documentos evita pedir acceso general al almacenamiento. El límite de archivo es 16 MiB.
 
-La versión 0.2.1 dibuja los widgets con Flutter en un árbol independiente. El calendario comparte PaperMonth, RingPainter y DayMarks con la pantalla principal. El listado usa Mark para las marcas. RemoteViews muestra el resultado en una imagen y abre la aplicación al tocarla. Las vistas previas del selector se generan con datos de prueba. La pantalla de ajustes usa las proyecciones del usuario.
+La aplicación dibuja los widgets con Flutter en un árbol independiente. El calendario comparte PaperMonth, RingPainter y DayMarks con la pantalla principal. El listado usa Mark para las marcas. RemoteViews muestra el resultado en una imagen y abre la aplicación al tocar la cuadrícula. Las vistas previas del selector se generan con datos de prueba. La pantalla de ajustes usa las proyecciones del usuario.
+
+En la versión 0.2.2 el calendario de inicio superpone tres áreas táctiles a la cabecera de la hoja de 344 × 344 puntos. Las flechas y Hoy envían un PendingIntent de difusión explícito e inmutable al receptor de la app. Android guarda el mes por identificador de widget. Al volver al mes actual se borra la selección para que la hoja siga al calendario local. También se elimina al retirar el widget.
+
+El canal entrega a Flutter los meses necesarios. Cada página lleva su propio índice de mes para descartar respuestas de una selección anterior. Un toque de navegación solo actualiza la instancia solicitada. Los avisos y la agenda siguen basándose en la fecha real.
 
 ## Interfaz
 

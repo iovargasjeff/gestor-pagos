@@ -10,6 +10,7 @@ Aplicación móvil en español para Android e iOS. Sirve para recordar y registr
 4. Agrupar por día en el calendario y desplegar el detalle desde la celda. En la agenda cada pago ocupa una fila independiente incluso al compartir fecha. Registrar o revertir un pago, pausar y cancelar una serie conservando pagos previos. Confirmar el borrado definitivo. Ofrecer acciones de toque además del arrastre.
 5. Consultar distribución por servicios, categorías y meses. Mantener accesibles las cantidades cuando el gráfico no admita etiquetas.
 6. Incorporar avisos locales y respaldo exportable antes de distribuir la aplicación. El acceso con cuenta y la sincronización quedan fuera del alcance actual.
+7. En Android, permitir que cada calendario de inicio cambie de mes con flechas y vuelva a la fecha actual sin abrir la aplicación. Actualizar el saldo y las marcas de esa hoja sin alterar la agenda de próximos pagos ni los avisos.
 
 ## Criterios visuales y de datos
 

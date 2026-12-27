@@ -14,6 +14,12 @@ Cada etapa deja un cambio revisable en Git. La columna de salida describe cómo 
 
 Una cuenta opcional y sincronización requerirían una decisión posterior. No son dependencias de las fases anteriores.
 
+## Avance de la versión 0.2.2
+
+En un Samsung Galaxy S24 se actualizó el widget existente sin retirarlo. Se verificó el recorrido diciembre de 2026 → enero de 2027 → diciembre de 2026 → noviembre de 2026 → Hoy. El escritorio siguió en primer plano. Enero mostró los vencimientos y el saldo, y el regreso a diciembre con Hoy produjo la misma imagen que al volver con la flecha. Las capturas del teléfono se guardan fuera del repositorio.
+
+Dos toques rápidos en la flecha derecha avanzaron de diciembre a febrero. La prueba de renderizado compara la misma hoja generada por separado y en conjunto con otras páginas. También verifica que un cambio individual de mes no genere la agenda.
+
 ## Avance de la versión 0.2.1
 
 Android incorpora avisos locales configurables, exportación y restauración manual de copias y dos widgets de inicio. En un Galaxy S24 se comprobó la entrega del aviso de prueba, la programación, la creación y lectura del archivo y la visualización de ambos widgets. Se canceló el reemplazo de datos en el dispositivo. Las pruebas de SQLite cubren la restauración y la reversión ante fallos. Las vistas previas del selector usan datos de ejemplo.
