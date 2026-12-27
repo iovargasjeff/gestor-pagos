@@ -1,0 +1,146 @@
+import 'dart:math' as math;
+
+DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+DateTime monthOf(DateTime d, [int offset = 0]) =>
+    DateTime(d.year, d.month + offset);
+int monthDistance(DateTime a, DateTime b) =>
+    (b.year - a.year) * 12 + b.month - a.month;
+String keyDate(DateTime d) => d.toIso8601String().substring(0, 10);
+int daysIn(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
+const currencies = ['PEN', 'USD'];
+String money(int cents, String currency) =>
+    '${currency == 'PEN' ? 'S/ ' : r'$'}${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
+int? parsePrice(String text) {
+  final match = RegExp(
+    r'^(\d{1,9})(?:[.,](\d{0,2}))?$',
+  ).firstMatch(text.trim());
+  if (match == null) return null;
+  final n =
+      int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  return n > 0 ? n : null;
+}
+
+enum Period {
+  once('Una vez'),
+  weekly('Semanal'),
+  monthly('Mensual'),
+  yearly('Anual');
+
+  const Period(this.label);
+  final String label;
+}
+
+enum Status { active, paused, canceled }
+
+class Service {
+  const Service({
+    this.id = 0,
+    required this.name,
+    required this.brand,
+    required this.category,
+    required this.start,
+    required this.price,
+    required this.currency,
+    required this.period,
+    this.status = Status.active,
+    this.sample = false,
+  });
+  final int id, price;
+  final String name, brand, currency, category;
+  final Period period;
+  final DateTime start;
+  final Status status;
+  final bool sample;
+  Map<String, Object> row() => {
+    'name': name,
+    'brand': brand,
+    'category': category,
+    'start': keyDate(start),
+    'price': price,
+    'currency': currency,
+    'period': period.name,
+    'status': status.name,
+    'sample': sample ? 1 : 0,
+  };
+  factory Service.read(Map<String, Object?> r) => Service(
+    id: r['id'] as int,
+    name: r['name'] as String,
+    brand: r['brand'] as String,
+    category: r['category'] as String,
+    start: DateTime.parse(r['start'] as String),
+    price: r['price'] as int,
+    currency: r['currency'] as String,
+    period: Period.values.byName(r['period'] as String),
+    status: Status.values.byName(r['status'] as String),
+    sample: r['sample'] == 1,
+  );
+  Iterable<DateTime> dates(DateTime month) sync* {
+    final offset = monthDistance(start, month);
+    if (offset < 0) return;
+    switch (period) {
+      case Period.once:
+        if (offset == 0) yield start;
+      case Period.yearly:
+      case Period.monthly:
+        if (period == Period.monthly || offset % 12 == 0) {
+          yield DateTime(
+            month.year,
+            month.month,
+            math.min(start.day, daysIn(month)),
+          );
+        }
+      case Period.weekly:
+        final first = 1 + (start.weekday - monthOf(month).weekday) % 7;
+        for (var i = first; i <= daysIn(month); i += 7) {
+          final d = DateTime(month.year, month.month, i);
+          if (!d.isBefore(start)) yield d;
+        }
+    }
+  }
+}
+
+typedef ChargeKey = (int, String);
+typedef Payment = ({int price, bool paid});
+
+class Charge {
+  final Service service;
+  final DateTime date;
+  final int amount;
+  final bool paid;
+  const Charge(this.service, this.date, this.amount, this.paid);
+  ChargeKey get key => (service.id, keyDate(date));
+}
+
+extension Charges on Iterable<Charge> {
+  int get total => fold(0, (v, c) => v + c.amount);
+  Map<int, List<Charge>> get grouped {
+    final result = <int, List<Charge>>{};
+    for (final c in this) {
+      (result[c.date.day] ??= []).add(c);
+    }
+    return result;
+  }
+}
+
+class Ledger {
+  final List<Service> services;
+  final Map<ChargeKey, Payment> payments;
+  const Ledger(this.services, this.payments);
+  List<Charge> month(DateTime date, String currency) {
+    final result = <Charge>[];
+    for (final s in services) {
+      if (s.currency != currency) continue;
+      for (final d in s.dates(date)) {
+        final entry = payments[(s.id, keyDate(d))];
+        if (s.status != Status.active && entry?.paid != true) continue;
+        result.add(Charge(s, d, entry?.price ?? s.price, entry?.paid ?? false));
+      }
+    }
+    result.sort((a, b) {
+      final diff = a.date.compareTo(b.date);
+      return diff == 0 ? a.service.id.compareTo(b.service.id) : diff;
+    });
+    return result;
+  }
+}
