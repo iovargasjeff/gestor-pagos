@@ -2,12 +2,12 @@
 
 Calendario de suscripciones y recibos en español para Android e iOS. Los pagos se registran manualmente en SQLite. La app funciona sin conexión, sin cuenta y sin acceso a bancos.
 
-[Ver el recorrido de 16 segundos](docs/capturas/recorrido.mp4) · [Galería y validación](docs/validacion.md) · [Requerimientos](docs/requerimientos.md) · [Arquitectura](docs/arquitectura.md) · [Fases](docs/fases.md) · [Fuentes de los SVG](docs/recursos.md)
+[Galería 0.1.1 y pruebas en Android](docs/revision-0.1.1.md) · [Requerimientos](docs/requerimientos.md) · [Arquitectura](docs/arquitectura.md) · [Fases](docs/fases.md) · [Fuentes de los SVG](docs/recursos.md)
 
 <p>
-  <img src="docs/capturas/bienvenida.png" width="30%" alt="Fichas de ejemplo al abrir la aplicación">
-  <img src="docs/capturas/inicio.png" width="30%" alt="Saldo, calendario de diciembre y próximos pagos">
-  <img src="docs/capturas/grupo.png" width="30%" alt="Tres cargos del día 24 desglosados en una tarjeta">
+  <img src="docs/capturas/0.1.1/mismo-dia.png" width="30%" alt="Vencimientos del mismo día en filas separadas">
+  <img src="docs/capturas/0.1.1/grupo.png" width="30%" alt="Detalle del día 24">
+  <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
 ## Primera prueba
@@ -15,14 +15,14 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
 1. Pulsa **Poner en orden** para ver cómo se distribuyen las once fichas en el calendario. Los importes de esa presentación son ilustrativos. **Omitir** abre la agenda vacía.
 2. Elige **Añadir mi primer pago** para comenzar con tus propios datos o **Usar datos de ejemplo** para guardar los once servicios de la demostración. Puedes quitar los ejemplos desde el engranaje sin borrar los pagos personales.
 3. Usa **+** o toca un día libre para añadir una suscripción, un recibo o un pago personalizado. Elige soles o dólares y una frecuencia única, semanal, mensual o anual. El selector de moneda del engranaje cambia qué pagos se muestran.
-4. Toca un vencimiento para modificar solo su importe o marcarlo pagado. Si coinciden varios en un día, toca la ficha agrupada para desglosarlos. Mantén pulsado un icono individual del calendario para arrastrarlo a Pausar, Cancelar o Eliminar.
+4. Cada vencimiento tiene su propia fila. Tócala para modificar el importe o registrar el pago. Si coinciden varios en un día, toca el grupo en el calendario para desglosarlo. Mantén pulsado un icono individual del calendario para arrastrarlo a Pausar, Cancelar o Eliminar.
 5. Abre **Estadísticas** desde el engranaje o el botón de barras en pantalla ancha. Toca un mes en el gráfico para consultar su detalle.
 
 Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobrando hasta que gestiones la baja con él. La versión de prueba todavía carece de avisos, exportación y restauración. Si desinstalas la app puedes perder tus datos.
 
 ## Desarrollo
 
-La versión 0.1.0 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
+La versión 0.1.1 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
 
 ```sh
 flutter pub get

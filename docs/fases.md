@@ -14,6 +14,10 @@ Cada etapa deja un cambio revisable en Git. La columna de salida describe cómo 
 
 Una cuenta opcional y sincronización requerirían una decisión posterior. No son dependencias de las fases anteriores.
 
+## Avance de la versión 0.1.1
+
+Se revisaron las fases 2 a 5 en un Samsung Galaxy S24. La [galería de la versión](revision-0.1.1.md) recoge el cambio de catálogo, los controles de pago y la adaptación del gráfico. La prueba física cubrió navegación e interacción. Aún quedan las mediciones de rendimiento y la validación en iOS.
+
 ## Avance de la versión 0.1.0
 
 Las fases 0 a 5 cuentan con una primera implementación y [pruebas reproducibles](validacion.md). Se compiló el APK de prueba para Android ARM64. La siguiente revisión visual debe comparar el giro en meses de distinta altura, la entrada y salida de las tarjetas de arrastre, la tipografía y las marcas con un dispositivo físico.
