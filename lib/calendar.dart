@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'design.dart';
 import 'domain.dart';
@@ -20,6 +21,7 @@ class PaperMonth extends StatelessWidget {
   final void Function(int) navigate;
   final OpenDay open;
   final ValueChanged<Charge?> dragging;
+  final ValueListenable<Object?>? dropZone;
   const PaperMonth({
     super.key,
     required this.month,
@@ -30,6 +32,7 @@ class PaperMonth extends StatelessWidget {
     required this.navigate,
     required this.open,
     required this.dragging,
+    this.dropZone,
   });
   @override
   Widget build(BuildContext context) {
@@ -193,12 +196,20 @@ class PaperMonth extends StatelessWidget {
                     maxSimultaneousDrags: 1,
                     onDragStarted: () => dragging(charges.first),
                     onDragEnd: (_) => dragging(null),
-                    feedback: Transform.translate(
-                      offset: const Offset(0, -24),
-                      child: Mark(
-                        charges.first.service.brand,
-                        sticker: true,
-                        size: 40,
+                    feedback: ListenableBuilder(
+                      listenable:
+                          dropZone ?? const AlwaysStoppedAnimation(null),
+                      builder: (_, child) => Opacity(
+                        opacity: dropZone?.value == null ? 1 : 0,
+                        child: child,
+                      ),
+                      child: Transform.translate(
+                        offset: const Offset(0, -24),
+                        child: Mark(
+                          charges.first.service.brand,
+                          sticker: true,
+                          size: 40,
+                        ),
                       ),
                     ),
                     childWhenDragging: number,

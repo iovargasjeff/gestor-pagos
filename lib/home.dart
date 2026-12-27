@@ -12,6 +12,7 @@ import 'editor.dart';
 import 'group.dart';
 import 'insights.dart';
 import 'store.dart';
+import 'welcome.dart';
 
 class Home extends StatefulWidget {
   final PaymentStore store;
@@ -31,7 +32,9 @@ class _HomeState extends State<Home>
   DateTime? selectedDay;
   ui.Image? sheet;
   bool reversing = false, busy = false;
+  late bool welcome = store.data.services.isEmpty;
   Charge? dragged;
+  final dropZone = ValueNotifier<Change?>(null);
   Timer? midnight;
   @override
   void initState() {
@@ -73,6 +76,7 @@ class _HomeState extends State<Home>
     midnight?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     turn.dispose();
+    dropZone.dispose();
     sheet?.dispose();
     super.dispose();
   }
@@ -373,8 +377,12 @@ class _HomeState extends State<Home>
               items: charges,
               navigate: navigate,
               open: open,
+              dropZone: dropZone,
               dragging: (c) {
-                if (mounted) setState(() => dragged = c);
+                if (mounted) {
+                  dropZone.value = null;
+                  setState(() => dragged = c);
+                }
               },
             ),
           ),
@@ -444,182 +452,199 @@ class _HomeState extends State<Home>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final charges = store.data.month(month, store.currency);
-          return LayoutBuilder(
-            builder: (context, box) {
-              final wide = box.maxWidth >= 760;
-              final h = box.maxHeight;
-              final gutter = box.maxWidth < 365 ? 16.0 : 24.0;
-              final available = store.data.month(summary, store.currency);
-              final compact = h < 710;
-              final top = compact ? 5.0 : 24.0, gap = compact ? 26.0 : 50.0;
-              final fixed =
-                  52 +
-                  top +
-                  80 +
-                  gap +
-                  paperHeight(month, sundayFirst: wide) +
-                  (compact ? 26 : 42);
-              final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-              final agendaH = math.max(
-                h - fixed,
-                store.data.services.isEmpty ? 196.0 * scale : 148.0,
-              );
-              final left = Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(height: top),
-                  balance(),
-                  SizedBox(height: gap),
-                  paper(charges, wide),
-                ],
-              );
-              final content = wide
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(27, 0, 20, 0),
-                      child: Column(
-                        children: [
-                          SizedBox(height: 55, child: toolbar(true)),
-                          const SizedBox(height: 13),
-                          Expanded(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => welcome
+      ? Welcome(
+          today: today,
+          skip: () => setState(() => welcome = false),
+          create: () {
+            setState(() => welcome = false);
+            add();
+          },
+          examples: () async {
+            await store.examples(today);
+            if (mounted) setState(() => welcome = false);
+          },
+        )
+      : Scaffold(
+          body: SafeArea(
+            child: ListenableBuilder(
+              listenable: store,
+              builder: (context, _) {
+                final charges = store.data.month(month, store.currency);
+                return LayoutBuilder(
+                  builder: (context, box) {
+                    final wide = box.maxWidth >= 760;
+                    final h = box.maxHeight;
+                    final gutter = box.maxWidth < 365 ? 16.0 : 24.0;
+                    final available = store.data.month(summary, store.currency);
+                    final compact = h < 710;
+                    final top = compact ? 5.0 : 24.0,
+                        gap = compact ? 26.0 : 50.0;
+                    final fixed =
+                        52 +
+                        top +
+                        80 +
+                        gap +
+                        paperHeight(month, sundayFirst: wide) +
+                        (compact ? 26 : 42);
+                    final scale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    final agendaH = math.max(
+                      h - fixed,
+                      store.data.services.isEmpty ? 196.0 * scale : 148.0,
+                    );
+                    final left = Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(height: top),
+                        balance(),
+                        SizedBox(height: gap),
+                        paper(charges, wide),
+                      ],
+                    );
+                    final content = wide
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(27, 0, 20, 0),
+                            child: Column(
                               children: [
+                                SizedBox(height: 55, child: toolbar(true)),
+                                const SizedBox(height: 13),
                                 Expanded(
-                                  flex: 10,
-                                  child: SingleChildScrollView(
-                                    clipBehavior: Clip.none,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 30,
-                                      ),
-                                      child: left,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 52),
-                                Expanded(
-                                  flex: 11,
-                                  child: dragged == null
-                                      ? SingleChildScrollView(
-                                          child: SizedBox(
-                                            height: math.max(240, h - 68),
-                                            child: agenda(available),
-                                          ),
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                                const SizedBox(width: 18),
-                                SingleChildScrollView(
-                                  child: Column(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      IconButton.outlined(
-                                        onPressed: settings,
-                                        tooltip: 'Mis pagos',
-                                        icon: const Icon(
-                                          Icons.settings_outlined,
+                                      Expanded(
+                                        flex: 10,
+                                        child: SingleChildScrollView(
+                                          clipBehavior: Clip.none,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 30,
+                                            ),
+                                            child: left,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(height: 10),
-                                      IconButton.outlined(
-                                        onPressed: insights,
-                                        tooltip: 'Estadísticas',
-                                        icon: const Icon(
-                                          Icons.bar_chart_rounded,
-                                        ),
+                                      const SizedBox(width: 52),
+                                      Expanded(
+                                        flex: 11,
+                                        child: dragged == null
+                                            ? SingleChildScrollView(
+                                                child: SizedBox(
+                                                  height: math.max(240, h - 68),
+                                                  child: agenda(available),
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(),
                                       ),
-                                      const SizedBox(height: 10),
-                                      IconButton.filled(
-                                        onPressed: add,
-                                        tooltip: 'Añadir pago',
-                                        icon: const Icon(Icons.add),
+                                      const SizedBox(width: 18),
+                                      SingleChildScrollView(
+                                        child: Column(
+                                          children: [
+                                            IconButton.outlined(
+                                              onPressed: settings,
+                                              tooltip: 'Mis pagos',
+                                              icon: const Icon(
+                                                Icons.settings_outlined,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            IconButton.outlined(
+                                              onPressed: insights,
+                                              tooltip: 'Estadísticas',
+                                              icon: const Icon(
+                                                Icons.bar_chart_rounded,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            IconButton.filled(
+                                              onPressed: add,
+                                              tooltip: 'Añadir pago',
+                                              icon: const Icon(Icons.add),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
+                          )
+                        : Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 490),
+                              child: SingleChildScrollView(
+                                physics: fixed + agendaH > h
+                                    ? null
+                                    : const NeverScrollableScrollPhysics(),
+                                child: Column(
+                                  children: [
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: gutter - 16,
+                                      ),
+                                      child: SizedBox(
+                                        height: 52,
+                                        child: toolbar(false),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: gutter,
+                                      ),
+                                      child: left,
+                                    ),
+                                    SizedBox(height: compact ? 26 : 42),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: gutter,
+                                      ),
+                                      child: SizedBox(
+                                        height: agendaH,
+                                        child: AnimatedOpacity(
+                                          opacity: dragged == null ? 1 : 0,
+                                          duration: motion(context, 180),
+                                          child: agenda(available),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                    return Stack(
+                      children: [
+                        Positioned.fill(child: content),
+                        if (dragged case final item?)
+                          Positioned(
+                            bottom: 0,
+                            left: wide ? box.maxWidth * .40 : 0,
+                            right: 0,
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 1, end: 0),
+                              duration: motion(context, 255),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, v, c) => FractionalTranslation(
+                                translation: Offset(0, v),
+                                child: c,
+                              ),
+                              child: Targets(
+                                item,
+                                dropZone,
+                                (change) =>
+                                    updateCharge(context, store, item, change),
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    )
-                  : Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 490),
-                        child: SingleChildScrollView(
-                          physics: fixed + agendaH > h
-                              ? null
-                              : const NeverScrollableScrollPhysics(),
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: gutter - 16,
-                                ),
-                                child: SizedBox(
-                                  height: 52,
-                                  child: toolbar(false),
-                                ),
-                              ),
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: gutter,
-                                ),
-                                child: left,
-                              ),
-                              SizedBox(height: compact ? 26 : 42),
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: gutter,
-                                ),
-                                child: SizedBox(
-                                  height: agendaH,
-                                  child: AnimatedOpacity(
-                                    opacity: dragged == null ? 1 : 0,
-                                    duration: motion(context, 180),
-                                    child: agenda(available),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      ],
                     );
-              return Stack(
-                children: [
-                  Positioned.fill(child: content),
-                  if (dragged case final item?)
-                    Positioned(
-                      bottom: 0,
-                      left: wide ? box.maxWidth * .40 : 0,
-                      right: 0,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 1, end: 0),
-                        duration: motion(context, 255),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, c) => FractionalTranslation(
-                          translation: Offset(0, v),
-                          child: c,
-                        ),
-                        child: Targets(
-                          item,
-                          (change) =>
-                              updateCharge(context, store, item, change),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          );
-        },
-      ),
-    ),
-  );
+                  },
+                );
+              },
+            ),
+          ),
+        );
 }

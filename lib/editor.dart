@@ -77,6 +77,9 @@ class _EditorState extends State<_Editor> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       chosen = b;
+      trial = false;
+      date = widget.date;
+      amount.clear();
       name.text = b.key == 'personal' ? search.text : b.name;
       error = null;
     });
@@ -215,7 +218,7 @@ class _EditorState extends State<_Editor> {
                                       b.name,
                                       textAlign: TextAlign.center,
                                       style: type(12.2),
-                                      maxLines: 2,
+                                      maxLines: 3,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -403,30 +406,65 @@ class _EditorState extends State<_Editor> {
                           final d = await showDatePicker(
                             context: context,
                             initialDate: date,
-                            firstDate: DateTime(1900),
+                            firstDate: trial
+                                ? DateTime(
+                                    widget.date.year,
+                                    widget.date.month,
+                                    widget.date.day + 1,
+                                  )
+                                : DateTime(1900),
                             lastDate: DateTime(2200, 12, 31),
                           );
                           if (d != null && mounted) setState(() => date = d);
                         },
                       ),
-                      const Divider(
-                        indent: 16,
-                        endIndent: 16,
-                        height: 1,
-                        color: line,
-                      ),
-                      ListTile(
-                        title: Text('Prueba gratuita', style: type(14)),
-                        trailing: CupertinoSwitch(
-                          value: trial,
-                          onChanged: (v) => setState(() => trial = v),
+                      if (b.icon == null)
+                        const Divider(
+                          indent: 16,
+                          endIndent: 16,
+                          height: 1,
+                          color: line,
                         ),
-                      ),
+                      if (b.icon == null)
+                        ListTile(
+                          title: Text('Prueba gratuita', style: type(14)),
+                          trailing: CupertinoSwitch(
+                            value: trial,
+                            onChanged: (v) async {
+                              if (!v) {
+                                setState(() {
+                                  trial = false;
+                                  date = widget.date;
+                                });
+                                return;
+                              }
+                              final next = DateTime(
+                                widget.date.year,
+                                widget.date.month,
+                                widget.date.day + 1,
+                              );
+                              if (next.year > 2200) return;
+                              final d = await showDatePicker(
+                                context: context,
+                                helpText: 'Fin de la prueba gratuita',
+                                initialDate: date.isBefore(next) ? next : date,
+                                firstDate: next,
+                                lastDate: DateTime(2200, 12, 31),
+                              );
+                              if (d != null && mounted) {
+                                setState(() {
+                                  date = d;
+                                  trial = true;
+                                });
+                              }
+                            },
+                          ),
+                        ),
                       if (trial)
                         const Padding(
                           padding: EdgeInsets.fromLTRB(18, 0, 18, 14),
                           child: Text(
-                            'Selecciona como primer cobro el día en que termina la prueba.',
+                            'Los cobros comenzarán cuando termine la prueba.',
                           ),
                         ),
                     ],

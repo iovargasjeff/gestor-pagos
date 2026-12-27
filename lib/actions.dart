@@ -176,8 +176,9 @@ class _PriceState extends State<_Price> {
 
 class Targets extends StatelessWidget {
   final Charge item;
+  final ValueNotifier<Change?> zone;
   final ValueChanged<Change> commit;
-  const Targets(this.item, this.commit, {super.key});
+  const Targets(this.item, this.zone, this.commit, {super.key});
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.transparent,
@@ -194,7 +195,31 @@ class Targets extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Suelta el icono sobre una acción', style: type(15, weight: w6)),
+          ValueListenableBuilder(
+            valueListenable: zone,
+            builder: (_, change, _) => Column(
+              children: [
+                Text(
+                  switch (change) {
+                    Change.cancel => 'Cancelar ${item.service.name} en la app',
+                    Change.delete => 'Eliminar ${item.service.name}',
+                    Change.pause => 'Pausar ${item.service.name}',
+                    _ => 'Suelta el icono sobre una acción',
+                  },
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type(15, weight: w6),
+                ),
+                Text(switch (change) {
+                  Change.cancel ||
+                  Change.pause => 'Se conservan los pagos anteriores',
+                  Change.delete => 'Se pedirá confirmación',
+                  _ => ' ',
+                }, style: type(13, color: secondary)),
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -205,6 +230,13 @@ class Targets extends StatelessWidget {
                 (Change.delete, Icons.delete_outline, 'Eliminar'),
               ].indexed)
                 DragTarget<Charge>(
+                  onWillAcceptWithDetails: (_) {
+                    zone.value = entry.$1;
+                    return true;
+                  },
+                  onLeave: (_) {
+                    if (zone.value == entry.$1) zone.value = null;
+                  },
                   onAcceptWithDetails: (_) => commit(entry.$1),
                   builder: (ctx, candidates, _) {
                     final active = candidates.isNotEmpty;
@@ -214,10 +246,10 @@ class Targets extends StatelessWidget {
                         ? danger
                         : ink;
                     return Transform.rotate(
-                      angle: active ? 0 : (i - 1) * .24,
+                      angle: active ? 0 : (i - 1) * .30,
                       child: AnimatedContainer(
                         duration: motion(ctx, 160),
-                        width: 80,
+                        width: MediaQuery.sizeOf(ctx).width < 310 ? 67 : 80,
                         height: 90,
                         margin: EdgeInsets.fromLTRB(
                           6,

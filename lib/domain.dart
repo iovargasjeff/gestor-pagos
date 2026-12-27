@@ -103,6 +103,37 @@ class Service {
 typedef ChargeKey = (int, String);
 typedef Payment = ({int price, bool paid});
 
+// C415 y C854. Solo se escriben si se solicita cargar el ejemplo.
+List<Charge> previewCharges(DateTime today) {
+  const demo = [
+    ('Google One', 'google-one', 'Nube', 6, 299),
+    ('Dropbox', 'dropbox', 'Nube', 24, 1199),
+    ('Spotify', 'spotify', 'Música', 18, 1299),
+    ('Figma', 'figma', 'Software', 21, 1600),
+    ('Notion', 'notion', 'Productividad', 2, 1200),
+    ('iCloud+', 'icloud', 'Nube', 26, 299),
+    ('Netflix', 'netflix', 'Streaming', 28, 1799),
+    ('YouTube Premium', 'youtube', 'Streaming', 15, 1399),
+    ('Audible', 'audible', 'Lectura', 8, 1495),
+    ('ChatGPT', 'chatgpt', 'Software', 11, 2000),
+    ('Disney+', 'disney', 'Streaming', 4, 1899),
+  ];
+  return demo.map((e) {
+    final d = DateTime(today.year, today.month, e.$4);
+    final s = Service(
+      name: e.$1,
+      brand: e.$2,
+      category: e.$3,
+      start: d,
+      price: e.$5,
+      currency: 'USD',
+      period: Period.monthly,
+      sample: true,
+    );
+    return Charge(s, d, s.price, d.isBefore(today));
+  }).toList();
+}
+
 class Charge {
   final Service service;
   final DateTime date;

@@ -11,6 +11,18 @@ import 'package:gestor_pagos/domain.dart';
 import 'package:gestor_pagos/store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+void screenTest(String name, WidgetTesterCallback run) {
+  testWidgets(name, (tester) async {
+    final shadows = debugDisableShadows;
+    try {
+      debugDisableShadows = false;
+      await run(tester);
+    } finally {
+      debugDisableShadows = shadows;
+    }
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late PaymentStore db;
@@ -112,7 +124,7 @@ void main() {
     });
   }
 
-  testWidgets('A · Mes, cambio de año y navegación inversa', (t) async {
+  screenTest('A · Mes, cambio de año y navegación inversa', (t) async {
     await load(t);
     await capture(t, 'inicio');
     await t.tap(find.byTooltip('Mes siguiente'));
@@ -128,7 +140,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Diciembre', findRichText: true), findsWidgets);
   });
-  testWidgets('B · Grupo del 24 anclado a la fecha', (t) async {
+  screenTest('B · Grupo del 24 anclado a la fecha', (t) async {
     await load(t, scene: 'B0');
     expect(db.data.month(today, 'USD').grouped[24]!.total, 4698);
     await t.tap(find.text('24').first);
@@ -140,8 +152,16 @@ void main() {
     expect(find.text('24 de diciembre'), findsNothing);
     expect(pending(today), 5897);
   });
-  testWidgets('Alta personalizada sin red y pago de recibo', (t) async {
+  screenTest('Alta personalizada sin red y pago de recibo', (t) async {
     await load(t, scene: null);
+    await capture(t, 'bienvenida');
+    await t.tap(find.text('Poner en orden'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 560));
+    await capture(t, 'organizando');
+    await t.pumpAndSettle();
+    expect(db.data.services, isEmpty);
+    await capture(t, 'ejemplo');
     await t.tap(find.text('Añadir mi primer pago'));
     await t.pumpAndSettle();
     await capture(t, 'catalogo');
@@ -161,7 +181,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
     await t.pumpAndSettle();
   });
-  testWidgets('Vista ancha y segmentos de estadísticas', (t) async {
+  screenTest('Vista ancha y segmentos de estadísticas', (t) async {
     await load(t, size: const Size(980, 680), scene: 'C854');
     await capture(t, 'ancho');
     await t.tap(find.byTooltip('Estadísticas'));
@@ -169,10 +189,13 @@ void main() {
     for (final tab in ['Categorías', 'Meses', 'Servicios']) {
       await t.tap(find.text(tab));
       await t.pumpAndSettle();
+      if (tab != 'Servicios') {
+        await capture(t, tab == 'Meses' ? 'meses' : 'categorias');
+      }
     }
     await capture(t, 'estadisticas');
   });
-  testWidgets('C · Arrastrar Netflix a cancelar y deshacer', (t) async {
+  screenTest('C · Arrastrar Netflix a cancelar y deshacer', (t) async {
     await load(t, size: const Size(980, 680), scene: 'C854');
     final drag = await t.startGesture(t.getCenter(find.text('28').last));
     await t.pump(const Duration(milliseconds: 360));
@@ -187,7 +210,7 @@ void main() {
     await t.pumpAndSettle();
     expect(pending(today), 7595);
   });
-  testWidgets('Pantalla pequeña sin desbordamiento', (t) async {
+  screenTest('Pantalla pequeña sin desbordamiento', (t) async {
     await load(t, size: const Size(320, 590));
     await t.tap(find.byTooltip('Mis pagos'));
     await t.pumpAndSettle();

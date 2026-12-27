@@ -115,34 +115,13 @@ class PaymentStore extends ChangeNotifier {
   });
   Future<void> examples(DateTime today) => _write((tx) async {
     if ((await tx.query('services', limit: 1)).isNotEmpty) return;
-    final examples = [
-      ('Notion', 'notion', 'Productividad', 2, 1200),
-      ('Google One', 'google-one', 'Nube', 6, 299),
-      ('Spotify', 'spotify', 'Música', 18, 1299),
-      ('Figma', 'figma', 'Software', 21, 1600),
-      ('Dropbox', 'dropbox', 'Nube', 24, 1199),
-      ('Netflix', 'netflix', 'Streaming', 28, 1799),
-      ('Internet', 'internet', 'Servicios', 24, 3200),
-      ('Luz', 'luz', 'Servicios', 24, 1700),
-    ];
-    for (final e in examples) {
-      final d = DateTime(today.year, today.month, e.$4);
-      final s = Service(
-        name: e.$1,
-        brand: e.$2,
-        category: e.$3,
-        start: d,
-        price: e.$5,
-        currency: 'USD',
-        period: Period.monthly,
-        sample: true,
-      );
-      final id = await tx.insert('services', s.row());
-      if (d.isBefore(today) && d.day != 24) {
+    for (final c in previewCharges(today)) {
+      final id = await tx.insert('services', c.service.row());
+      if (c.paid) {
         await tx.insert('payments', {
           'service': id,
-          'due': keyDate(d),
-          'amount': e.$5,
+          'due': keyDate(c.date),
+          'amount': c.amount,
           'paid': 1,
         });
       }
