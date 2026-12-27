@@ -301,9 +301,9 @@ void main() {
     expect(find.textContaining('Diciembre', findRichText: true), findsWidgets);
     expect(pending(today), 5897);
   });
-  screenTest('Los 21 SVG de marca se pueden cargar juntos', (t) async {
+  screenTest('Los 65 SVG de marca se pueden cargar juntos', (t) async {
     final logos = brands.where((e) => e.icon == null);
-    expect(logos.length, 21);
+    expect(logos.length, 65);
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -312,6 +312,6 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.byType(Mark), findsNWidgets(21));
+    expect(find.byType(Mark), findsNWidgets(logos.length));
   });
 }

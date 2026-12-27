@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'design.dart';
+import 'controls.dart';
 import 'domain.dart';
 import 'store.dart';
 
@@ -57,6 +58,7 @@ class _Editor extends StatefulWidget {
 
 class _EditorState extends State<_Editor> {
   Brand? chosen;
+  String filter = 'Todos';
   final surface = GlobalKey();
   final lifted = ValueNotifier<Brand?>(null);
   Offset? origin;
@@ -251,13 +253,34 @@ class _EditorState extends State<_Editor> {
   }
 
   Widget catalog() {
-    final q = search.text.trim().toLowerCase();
+    String normalize(String s) => s
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final q = normalize(search.text);
+    const aliases = {
+      'chatgpt':
+          'openai chat gpt plus chatgpt pro chatgpt go inteligencia artificial',
+      'prime': 'prime video',
+      'gemini': 'gemini advanced google ai pro',
+      'claude': 'anthropic claude pro',
+      'max': 'max hbo',
+      'apple-tv': 'apple tv plus',
+      'disney': 'disney plus',
+    };
     final all =
         brands
             .where(
               (b) =>
                   b.key != 'personal' &&
-                  '${b.name} ${b.category}'.toLowerCase().contains(q),
+                  (filter == 'Todos' || b.category == filter) &&
+                  normalize(
+                    '${b.name} ${b.category} ${aliases[b.key] ?? ""} ${b.category == "IA" ? "inteligencia artificial" : ""}',
+                  ).contains(q),
             )
             .toList()
           ..sort((a, b) => a.name.compareTo(b.name));
@@ -267,11 +290,46 @@ class _EditorState extends State<_Editor> {
     return Column(
       key: const ValueKey('catalog'),
       children: [
+        SizedBox(
+          height: 45,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            children: [
+              for (final item in const [
+                'Todos',
+                'Streaming',
+                'IA',
+                'Música',
+                'Nube',
+                'Software',
+                'Juegos',
+                'Educación',
+              ])
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: GestureDetector(
+                      onTap: () => setState(() => filter = item),
+                      child: Pill(
+                        item,
+                        arrow: false,
+                        bg: filter == item ? ink : chip,
+                        color: filter == item ? Colors.white : secondary,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
         Expanded(
           child: ListView(
+            key: ValueKey((filter, q)),
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
             children: [
-              if (q.isEmpty) ...[
+              if (q.isEmpty && filter == 'Todos') ...[
                 LayoutBuilder(
                   builder: (context, box) {
                     final cols = box.maxWidth >= 500 ? 6 : 4;
@@ -345,17 +403,16 @@ class _EditorState extends State<_Editor> {
                 Text('Todos los servicios', style: type(18, weight: w6)),
                 const SizedBox(height: 6),
               ],
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Mark('personal'),
-                title: Text(
-                  q.isEmpty
-                      ? 'Crear pago personalizado'
-                      : 'Crear «${search.text}»',
-                  style: type(15, weight: w6),
+              if (q.isEmpty && filter == 'Todos')
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Mark('personal'),
+                  title: Text(
+                    'Crear pago personalizado',
+                    style: type(15, weight: w6),
+                  ),
+                  onTap: () => select(brands.last),
                 ),
-                onTap: () => select(brands.last),
-              ),
               for (final b in all)
                 ListTile(
                   key: ValueKey('service-${b.key}'),
@@ -369,6 +426,14 @@ class _EditorState extends State<_Editor> {
                       : null,
                   onTap: () => select(b),
                 ),
+              if (q.isNotEmpty || filter != 'Todos')
+                OptionRow(
+                  q.isEmpty
+                      ? 'Crear pago personalizado'
+                      : 'Crear «${search.text.trim()}»',
+                  leading: const Mark('personal'),
+                  onTap: () => select(brands.last),
+                ),
             ],
           ),
         ),
@@ -376,9 +441,18 @@ class _EditorState extends State<_Editor> {
           padding: const EdgeInsets.all(15),
           child: TextField(
             controller: search,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() {
+              filter = 'Todos';
+            }),
             decoration: InputDecoration(
               hintText: 'Buscar o escribir un nombre',
+              suffixIcon: search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () => setState(search.clear),
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Glyph('cerrar', size: 16),
+                    ),
               prefixIcon: const Center(
                 widthFactor: 1,
                 heightFactor: 1,
@@ -435,6 +509,33 @@ class _EditorState extends State<_Editor> {
                     isDense: true,
                   ),
                 ),
+                if (b.key == 'chatgpt')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3, bottom: 12),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final plan in ['Go', 'Plus', 'Pro'])
+                          GestureDetector(
+                            onTap: () => setState(() {
+                              name.text = name.text == 'ChatGPT $plan'
+                                  ? 'ChatGPT'
+                                  : 'ChatGPT $plan';
+                            }),
+                            child: Pill(
+                              plan,
+                              arrow: false,
+                              bg: name.text == 'ChatGPT $plan' ? ink : chip,
+                              color: name.text == 'ChatGPT $plan'
+                                  ? Colors.white
+                                  : secondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 TextField(
                   key: const Key('price'),
                   controller: amount,
