@@ -10,13 +10,18 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
-## Android 0.2.0
+## Android 0.2.1
 
 En **Ajustes → Avisos de vencimiento**, elige de 0 a 30 días de anticipación y una hora local. Activa el interruptor y pulsa **Guardar**. Los avisos agrupan pagos pendientes de ambas monedas, incluso si aún no tienen importe. La prueba se programa por separado. Android puede retrasar la entrega si el permiso de alarmas exactas está desactivado. Al forzar la detención de la app hay que volver a abrirla.
 
 En **Copias de seguridad**, guarda un archivo JSON manualmente en una carpeta privada. Incluye los servicios, sus estados, el historial, las reglas de importe y la moneda. El archivo está sin cifrar. Para trasladarlo a otro teléfono, copia el archivo y usa **Restaurar desde archivo**. Confirma solo si quieres sustituir todos los registros. Los permisos y preferencias de aviso son propios de cada dispositivo. No hay sincronización automática.
 
-En **Widgets**, toca **Saldo pendiente** o **Próximos pagos** y confirma en el escritorio de Android. También puedes añadirlos desde el selector de widgets del teléfono. Usan la moneda del calendario y muestran información personal en la pantalla de inicio.
+En **Widgets**, toca **Calendario** o **Próximos pagos** y confirma en el escritorio de Android. También puedes añadirlos desde el selector de widgets del teléfono. Usan la moneda seleccionada y muestran información personal en la pantalla de inicio. El calendario muestra el mes actual y su saldo. La tarjeta cuadrada muestra hasta tres pagos desde hoy, con icono, fecha e importe. Toca cualquiera de los dos para abrir la aplicación.
+
+<p>
+ <img src="android/app/src/main/res/drawable-nodpi/widget_calendar.png" width="47%" alt="Calendario de ejemplo">
+ <img src="android/app/src/main/res/drawable-nodpi/widget_agenda.png" width="30%" alt="Próximos pagos de ejemplo">
+</p>
 
 ## Pagos y gestos de la versión 0.1.3
 

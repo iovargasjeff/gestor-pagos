@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'domain.dart';
+import 'home_cards.dart';
 import 'store.dart';
 
 const device = MethodChannel('pagos/device');
@@ -67,6 +68,19 @@ Future<void> publish(PaymentStore store, {bool background = false}) async {
       dateOnly(DateTime.now()),
       days,
     );
+    if (await device.invokeMethod<bool>('widgets') == true) {
+      try {
+        result.addAll(
+          await renderCards(
+            store.data,
+            store.currency,
+            dateOnly(DateTime.now()),
+          ),
+        );
+      } catch (_) {
+        // Un fallo gráfico no debe impedir la entrega de un aviso.
+      }
+    }
     await device.invokeMethod(background ? 'deliver' : 'update', result);
   } on PlatformException {
     if (background) rethrow;

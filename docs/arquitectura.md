@@ -41,6 +41,8 @@ El canal local `pagos/device` conecta Flutter con AlarmManager, las notificacion
 
 El formato JSON `gestor-pagos/1` se valida antes de pedir confirmación. La restauración reemplaza servicios, excepciones, tarifas y moneda dentro de una transacción SQLite. Ninguna clave del archivo se interpreta como SQL. El selector de documentos evita pedir acceso general al almacenamiento. El límite de archivo es 16 MiB.
 
+La versión 0.2.1 dibuja los widgets con Flutter en un árbol independiente. El calendario comparte PaperMonth, RingPainter y DayMarks con la pantalla principal. El listado usa Mark para las marcas. RemoteViews muestra el resultado en una imagen y abre la aplicación al tocarla. Las vistas previas del selector se generan con datos de prueba. La pantalla de ajustes usa las proyecciones del usuario.
+
 ## Interfaz
 
 A 390 puntos de ancho, la tarjeta mide 342 × 324 con margen de 24, doce aros y siete columnas. La hoja y el selector reservan siempre seis filas. La hoja usa 38 puntos por semana. La animación de bienvenida comparte estas medidas con el calendario. Para el giro, componer el mes entrante por debajo, deformar la hoja saliente y dibujar un reverso con iluminación y sombra. El panel diario crece a partir del centro medido de la celda. Compartir la misma información en la alternativa accesible de lista. Verificar por separado los efectos y la lógica.

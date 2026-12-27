@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
@@ -244,6 +245,13 @@ const brands = [
 Brand brandOf(String key) =>
     brands.firstWhere((b) => b.key == key, orElse: () => brands.last);
 
+class PrintedMarks extends InheritedWidget {
+  final Map<String, ui.Image> icons;
+  const PrintedMarks(this.icons, {super.key, required super.child});
+  @override
+  bool updateShouldNotify(PrintedMarks old) => icons != old.icons;
+}
+
 class Mark extends StatelessWidget {
   final String brand;
   final double size, angle;
@@ -258,6 +266,9 @@ class Mark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = brandOf(brand);
+    final raster = context
+        .dependOnInheritedWidgetOfExactType<PrintedMarks>()
+        ?.icons[b.key];
     final r = BorderRadius.circular(size * .265);
     return Transform.rotate(
       angle: angle,
@@ -282,12 +293,20 @@ class Mark extends StatelessWidget {
             ? Icon(b.icon, size: size * b.scale, color: Colors.white)
             : SizedBox.square(
                 dimension: size * b.scale,
-                child: SvgPicture.asset(
-                  'assets/brands/${b.key}.svg',
-                  colorFilter: b.tint == null
-                      ? null
-                      : ColorFilter.mode(Color(b.tint!), BlendMode.srcIn),
-                ),
+                child: raster != null
+                    ? RawImage(
+                        image: raster,
+                        fit: BoxFit.contain,
+                        color: b.tint == null ? null : Color(b.tint!),
+                        colorBlendMode: BlendMode.srcIn,
+                        filterQuality: FilterQuality.high,
+                      )
+                    : SvgPicture.asset(
+                        'assets/brands/${b.key}.svg',
+                        colorFilter: b.tint == null
+                            ? null
+                            : ColorFilter.mode(Color(b.tint!), BlendMode.srcIn),
+                      ),
               ),
       ),
     );

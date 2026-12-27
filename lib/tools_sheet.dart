@@ -4,6 +4,7 @@ import 'design.dart';
 import 'controls.dart';
 import 'store.dart';
 import 'device.dart';
+import 'home_cards.dart';
 
 class DeviceTools extends StatelessWidget {
   final PaymentStore store;
@@ -256,9 +257,10 @@ class _ToolsState extends State<_Tools> with WidgetsBindingObserver {
           ),
         ],
         if (widget.tab == 2) ...[
+          CardPreview(widget.store.data, widget.store.currency),
           for (final (i, title, caption) in [
-            (0, 'Saldo pendiente', 'Total del mes · 2 × 2'),
-            (1, 'Próximos pagos', 'Hasta tres vencimientos · 4 × 2'),
+            (0, 'Calendario', 'Mes y saldo · 4 × 4'),
+            (1, 'Próximos pagos', 'Hasta tres pagos · 2 × 2'),
           ]) ...[
             CardRows([
               OptionRow(
@@ -266,8 +268,8 @@ class _ToolsState extends State<_Tools> with WidgetsBindingObserver {
                 caption: caption,
                 leading: Icon(
                   i == 0
-                      ? Icons.account_balance_wallet_outlined
-                      : Icons.calendar_month_outlined,
+                      ? Icons.calendar_month_outlined
+                      : Icons.list_alt_rounded,
                 ),
                 trailing: const Icon(Icons.add_circle_outline),
                 onTap: () => run(() => pin(i)),

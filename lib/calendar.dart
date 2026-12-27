@@ -17,6 +17,7 @@ class PaperMonth extends StatelessWidget {
   final DateTime month, today;
   final DateTime? selectedDay;
   final bool sundayFirst;
+  final String? summary;
   final List<Charge> items;
   final void Function(int) navigate;
   final OpenDay open;
@@ -29,6 +30,7 @@ class PaperMonth extends StatelessWidget {
     required this.items,
     this.selectedDay,
     this.sundayFirst = false,
+    this.summary,
     required this.navigate,
     required this.open,
     required this.dragging,
@@ -77,21 +79,47 @@ class PaperMonth extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (month != monthOf(today))
-                        Capsule('Hoy', () => navigate(0)),
-                      for (final d in [-1, 1])
-                        SizedBox(
-                          width: w < 320 ? 34 : 41,
-                          child: IconButton(
-                            tooltip: d < 0 ? 'Mes anterior' : 'Mes siguiente',
-                            onPressed: () => navigate(d),
-                            icon: Glyph(
-                              d < 0 ? 'atras' : 'siguiente',
-                              size: 20,
-                              color: secondary,
+                      if (summary != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: chip,
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 109),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  summary!,
+                                  style: type(14, weight: w6),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        )
+                      else ...[
+                        if (month != monthOf(today))
+                          Capsule('Hoy', () => navigate(0)),
+                        for (final d in [-1, 1])
+                          SizedBox(
+                            width: w < 320 ? 34 : 41,
+                            child: IconButton(
+                              tooltip: d < 0 ? 'Mes anterior' : 'Mes siguiente',
+                              onPressed: () => navigate(d),
+                              icon: Glyph(
+                                d < 0 ? 'atras' : 'siguiente',
+                                size: 20,
+                                color: secondary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -166,6 +194,7 @@ class PaperMonth extends StatelessWidget {
     final logo = charges.isEmpty
         ? number
         : Center(child: DayMarks(charges, current));
+    if (summary != null) return logo;
     return Builder(
       builder: (inner) {
         void select() {

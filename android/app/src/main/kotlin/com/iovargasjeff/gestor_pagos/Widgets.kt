@@ -9,13 +9,9 @@ fun hasWidgets(c:Context)=providers.any{AppWidgetManager.getInstance(c).getAppWi
 fun render(c:Context,data:Map<*,*>){
  providers.forEachIndexed { i,cls->
  val view=RemoteViews(c.packageName,if(i==0) R.layout.balance else R.layout.agenda)
- if(i==0){
- view.setTextViewText(R.id.amount,data["balance"].toString())
- view.setTextViewText(R.id.details,data["count"].toString())
- }else{
- val lines=data["upcoming"] as List<*>
- view.setTextViewText(R.id.details,if(lines.isEmpty())"Sin vencimientos próximos" else lines.joinToString("\n"))
- }
+ val bytes=data[if(i==0) "calendar" else "agenda"] as? ByteArray ?: return@forEachIndexed
+ val bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: return@forEachIndexed
+ view.setImageViewBitmap(R.id.card,bitmap)
  view.setOnClickPendingIntent(R.id.card,openApp(c))
  AppWidgetManager.getInstance(c).updateAppWidget(ComponentName(c,cls),view)
  }

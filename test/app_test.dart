@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestor_pagos/main.dart';
+import 'package:gestor_pagos/home_cards.dart';
 import 'package:gestor_pagos/domain.dart';
 import 'package:gestor_pagos/bootstrap.dart';
 import 'package:gestor_pagos/store.dart';
@@ -369,6 +370,22 @@ void main() {
     await t.pump(const Duration(seconds: 5));
     await t.pumpAndSettle();
   });
+  screenTest('Render de widgets de inicio con marcas', (t) async {
+    await load(t, scene: 'C854');
+    await t.runAsync(() async {
+      final cards = await renderCards(
+        db.data,
+        db.currency,
+        DateTime(2027, 2, 14),
+      );
+      for (final e in cards.entries) {
+        expect(e.value.length, greaterThan(5000));
+        if (const bool.fromEnvironment('CAPTURE')) {
+          await File('artifacts/widget_${e.key}.png').writeAsBytes(e.value);
+        }
+      }
+    });
+  });
   screenTest('Configurar avisos, probar y solicitar los dos widgets', (
     t,
   ) async {
@@ -408,8 +425,8 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await tap(find.text('Widgets'));
-    await tap(find.text('Saldo pendiente'));
-    await tap(find.text('Próximos pagos'));
+    await tap(find.text('Calendario'));
+    await tap(find.text('Próximos pagos').last);
     expect(calls.where((e) => e.method == 'pin').map((e) => e.arguments), [
       0,
       1,

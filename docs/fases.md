@@ -14,6 +14,12 @@ Cada etapa deja un cambio revisable en Git. La columna de salida describe cómo 
 
 Una cuenta opcional y sincronización requerirían una decisión posterior. No son dependencias de las fases anteriores.
 
+## Avance de la versión 0.2.1
+
+Android incorpora avisos locales configurables, exportación y restauración manual de copias y dos widgets de inicio. En un Galaxy S24 se comprobó la entrega del aviso de prueba, la programación, la creación y lectura del archivo y la visualización de ambos widgets. Se canceló el reemplazo de datos en el dispositivo. Las pruebas de SQLite cubren la restauración y la reversión ante fallos. Las vistas previas del selector usan datos de ejemplo.
+
+Quedan pendientes la integración de estas funciones en iOS, la comprobación de avisos tras reiniciar un dispositivo y la preparación de la distribución.
+
 ## Avance de la versión 0.1.3
 
 Se verificó la actualización desde 0.1.2 en un Samsung Galaxy S24. Se probaron gestos horizontales y verticales entre marzo, abril y mayo de 2027, incluido el paso de cinco a seis semanas. En los 760 fotogramas de la grabación, el encabezado de próximos pagos conservó su altura. El saldo se mantuvo a la misma altura cuando estaba visible. La hoja lo cubre brevemente durante el giro.
@@ -30,4 +36,4 @@ Se revisaron las fases 2 a 5 en un Samsung Galaxy S24. La [galería de la versi�
 
 Las fases 0 a 5 cuentan con una primera implementación y [pruebas reproducibles](validacion.md). Se compiló el APK de prueba para Android ARM64. La siguiente revisión visual debe comparar el giro en meses de distinta altura, la entrada y salida de las tarjetas de arrastre, la tipografía y las marcas con un dispositivo físico.
 
-La fase 6 queda pendiente. Antes de usar la app como único registro de vencimientos se deben implementar el respaldo, la restauración y los avisos locales. La distribución requiere probar Android e iOS y preparar las firmas de publicación.
+En la versión 0.1.0 quedaba pendiente la fase 6. Antes de usar la app como único registro de vencimientos se deben implementar el respaldo, la restauración y los avisos locales. La distribución requiere probar Android e iOS y preparar las firmas de publicación.

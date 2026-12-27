@@ -71,6 +71,7 @@ class ReminderReceiver:BroadcastReceiver(){
   handler.postDelayed(finish,8500)
   MethodChannel(engine.dartExecutor.binaryMessenger,CHANNEL).setMethodCallHandler {call,r->
    when(call.method){
+    "widgets"->r.success(hasWidgets(c))
     "days"->r.success(c.options().getInt("days",1))
     "deliver","failed"->{
      try{
