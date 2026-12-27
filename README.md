@@ -10,6 +10,8 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
+[Descargar el APK firmado](https://github.com/iovargasjeff/gestor-pagos/releases/latest) · [Publicación automática y migración desde la versión USB](docs/publicaciones.md)
+
 ## Cambiar un vencimiento en la versión 0.2.5
 
 - Mantén pulsado un icono individual y suéltalo sobre el nuevo día. El calendario resalta el destino. Puedes soltarlo en un día que ya tenga pagos.
@@ -63,7 +65,7 @@ Cancelar en la app solo cambia el calendario local. El proveedor seguirá cobran
 
 ## Desarrollo
 
-La versión 0.1.3 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
+La versión 0.2.5 se preparó con Flutter 3.35.4, Dart 3.9.2 y JDK 21 para Android. El proyecto incluye la configuración de iOS y requiere macOS con Xcode para compilar y probar ese destino.
 
 ```sh
 flutter pub get
@@ -72,7 +74,7 @@ flutter test
 flutter run
 ```
 
-Para construir un APK de prueba para Android de 64 bits, configura el SDK de Android y un JDK compatible con Gradle. La configuración actual de release utiliza la clave local de depuración. Para distribuir en tiendas se requiere configurar la firma de publicación.
+Para construir un APK de prueba para Android de 64 bits, configura el SDK de Android y un JDK compatible con Gradle. La compilación local utiliza la firma de depuración. GitHub Actions publica el APK universal firmado de **Mis pagos** al fusionar un PR en `main`.
 
 ```sh
 flutter build apk --release --target-platform android-arm64

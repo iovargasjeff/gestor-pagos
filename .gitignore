@@ -1,3 +1,10 @@
+# Firma de Android
+*.jks
+*.keystore
+*.p12
+*.dpapi
+key.properties
+
 # Miscellaneous
 *.class
 *.log
