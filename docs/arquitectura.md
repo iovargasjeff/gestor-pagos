@@ -43,9 +43,17 @@ El formato JSON `gestor-pagos/1` se valida antes de pedir confirmación. La rest
 
 La aplicación dibuja los widgets con Flutter en un árbol independiente. El calendario comparte PaperMonth, RingPainter y DayMarks con la pantalla principal. El listado usa Mark para las marcas. RemoteViews muestra el resultado en una imagen y abre la aplicación al tocar la cuadrícula. Las vistas previas del selector se generan con datos de prueba. La pantalla de ajustes usa las proyecciones del usuario.
 
-En la versión 0.2.2 el calendario de inicio superpone tres áreas táctiles a la cabecera de la hoja de 344 × 344 puntos. Las flechas y Hoy envían un PendingIntent de difusión explícito e inmutable al receptor de la app. Android guarda el mes por identificador de widget. Al volver al mes actual se borra la selección para que la hoja siga al calendario local. También se elimina al retirar el widget.
+El calendario de inicio superpone tres áreas táctiles a la cabecera de la hoja de 344 × 344 puntos. Las flechas y Hoy envían un PendingIntent de difusión explícito e inmutable al receptor de la app. Android guarda el mes por identificador de widget. Al volver al mes actual se borra la selección para que la hoja siga al calendario local. También se elimina al retirar el widget.
 
 El canal entrega a Flutter los meses necesarios. Cada página lleva su propio índice de mes para descartar respuestas de una selección anterior. Un toque de navegación solo actualiza la instancia solicitada. Los avisos y la agenda siguen basándose en la fecha real.
+
+### Cambio de mes desde el escritorio
+
+Desde la versión 0.2.4 Flutter prepara las hojas con los importes, fechas y marcas de cada mes. Android conserva hasta doce imágenes PNG en la caché privada. La versión de las hojas cambia al actualizar los datos, la moneda o la fecha local. Este contenido se puede regenerar a partir de SQLite.
+
+Al tocar una flecha, CalendarPages lee la página de destino fuera del hilo principal. PageTurn dibuja el doblez en Android durante 260 ms. El progreso depende del tiempo transcurrido. Cuando faltan hojas cercanas, la preparación de las siguientes se hace por separado. Si el sistema descarta la caché, el receptor vuelve a pedir a Flutter las imágenes necesarias. Si las animaciones están desactivadas se usa directamente la hoja final.
+
+La actualización completa instala la imagen de alta resolución junto con el destino del título y los 42 destinos de las celdas. La selección se valida antes de mostrar la hoja para que una respuesta tardía no sustituya el mes elegido. Los destinos del widget se consumen una sola vez en la aplicación.
 
 ## Interfaz
 

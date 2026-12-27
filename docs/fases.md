@@ -14,6 +14,19 @@ Cada etapa deja un cambio revisable en Git. La columna de salida describe cómo 
 
 Una cuenta opcional y sincronización requerirían una decisión posterior. No son dependencias de las fases anteriores.
 
+## Avance de la versión 0.2.4
+
+Se compararon cuatro giros entre marzo y abril de 2027 en un Galaxy S24, dos en cada sentido. Se midió el intervalo desde el primer cambio visible en la flecha hasta el último cambio de la cuadrícula en la grabación original.
+
+| Versión | Duraciones observadas (ms) | Media aproximada |
+|---|---|---|
+| 0.2.3 | 850, 834, 850, 823 | 839 ms |
+| 0.2.4 | 274, 268, 268, 276 | 272 ms |
+
+La medición corresponde a meses cercanos ya preparados y al escritorio de este teléfono. Una página que se tenga que generar desde cero puede tardar más. Los tiempos de la grabación incluyen la presentación del escritorio y no miden el instante físico de contacto.
+
+En otra prueba se recorrieron cinco meses en cada sentido con diez toques a intervalos de unos 420 ms. Se comprobó la apertura de un mes desde su título y de una fecha desde su celda. Los vídeos se conservan fuera de Git.
+
 ## Avance de la versión 0.2.2
 
 En un Samsung Galaxy S24 se actualizó el widget existente sin retirarlo. Se verificó el recorrido diciembre de 2026 → enero de 2027 → diciembre de 2026 → noviembre de 2026 → Hoy. El escritorio siguió en primer plano. Enero mostró los vencimientos y el saldo, y el regreso a diciembre con Hoy produjo la misma imagen que al volver con la flecha. Las capturas del teléfono se guardan fuera del repositorio.

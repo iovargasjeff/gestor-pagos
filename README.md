@@ -10,13 +10,13 @@ Calendario de suscripciones y recibos en español para Android e iOS. Los pagos 
   <img src="docs/capturas/0.1.1/estadisticas-movil.png" width="30%" alt="Gráfico de servicios en móvil">
 </p>
 
-## Android 0.2.2
+## Android 0.2.4
 
 En **Ajustes → Avisos de vencimiento**, elige de 0 a 30 días de anticipación y una hora local. Activa el interruptor y pulsa **Guardar**. Los avisos agrupan pagos pendientes de ambas monedas, incluso si aún no tienen importe. La prueba se programa por separado. Android puede retrasar la entrega si el permiso de alarmas exactas está desactivado. Al forzar la detención de la app hay que volver a abrirla.
 
 En **Copias de seguridad**, guarda un archivo JSON manualmente en una carpeta privada. Incluye los servicios, sus estados, el historial, las reglas de importe y la moneda. El archivo está sin cifrar. Para trasladarlo a otro teléfono, copia el archivo y usa **Restaurar desde archivo**. Confirma solo si quieres sustituir todos los registros. Los permisos y preferencias de aviso son propios de cada dispositivo. No hay sincronización automática.
 
-En **Widgets**, toca **Calendario** o **Próximos pagos** y confirma en el escritorio de Android. También puedes añadirlos desde el selector de widgets del teléfono. Usan la moneda seleccionada y muestran información personal en la pantalla de inicio. Usa las flechas del calendario para consultar el mes anterior o el siguiente desde el escritorio. El saldo y los iconos corresponden al mes elegido. Pulsa **Hoy** para volver al mes actual o toca la cuadrícula para abrir la app.
+En **Widgets**, toca **Calendario** o **Próximos pagos** y confirma en el escritorio de Android. También puedes añadirlos desde el selector de widgets del teléfono. Usan la moneda seleccionada y muestran información personal en la pantalla de inicio. Usa las flechas del calendario para consultar el mes anterior o el siguiente desde el escritorio. El saldo y los iconos corresponden al mes elegido. Pulsa **Hoy** para volver al mes actual. Toca el título para abrir ese mes en la app o toca un día para ver sus pagos.
 
 Cada calendario conserva su propia selección. La tarjeta **Próximos pagos** muestra hasta tres pagos desde hoy, con icono, fecha e importe, independientemente del mes que estés mirando.
 
